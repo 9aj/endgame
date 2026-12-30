@@ -48,7 +48,7 @@ function card(run, open) {
     ])
 }
 
-module.exports = function dashboard({ tab, select, runs, loaded, active, attention, configure, start, open }) {
+module.exports = function dashboard({ tab, select, agents, runs, loaded, active, attention, configure, start, open }) {
     const groups = [
         ["Running", runs.filter(active)],
         ["Needs attention", runs.filter(attention)],
@@ -58,20 +58,21 @@ module.exports = function dashboard({ tab, select, runs, loaded, active, attenti
     return ui.col({ ...full, grow: 1, minH: 0, pad: 24, gap: 20 }, [
         ui.row(line, [
             text("Flows", { ...grow, size: 22, weight: "medium" }),
-            ui.button({ text: "Agents", variant: "ghost", onPress: configure }),
+            ui.button({ text: "Configure agents", variant: "ghost", onPress: configure }),
             ui.button({ text: "New flow", variant: "contrast", onPress: start }),
         ]),
-        ui.row(line, ["All", "Running", "Needs attention"].map(title => ui.button({
+        ui.row(line, ["All", "Running", "Needs attention", "Agents"].map(title => ui.button({
             key: title, text: title, variant: tab === title ? "neutral" : "ghost", onPress: () => select(title),
         }))),
-        loaded && tab !== "All" && !visible[0][1].length && note(tab === "Running" ? "No flows are running." : "No flows need attention."),
+        loaded && tab !== "All" && visible.length > 0 && !visible[0][1].length && note(tab === "Running" ? "No flows are running." : "No flows need attention."),
         !loaded && note("Loading flows…"),
         loaded && tab === "All" && !runs.length && ui.col({ ...full, pad: 32, gap: 10, align: "center", fill: "surface-2", radius: 12 }, [
             ui.icon("branch-out", { size: 24, color: "icon-weak" }),
             text("No flows yet", { weight: "medium", size: 16 }),
             note("Start a flow to track its steps, checks and reviews here.", { wrap: true }),
         ]),
-        !!runs.length && ui.col({ key: tab, ...full, grow: 1, minH: 0, scrollY: true, gap: 24 }, visible.map(([title, items]) =>
+        loaded && tab === "Agents" && agents(),
+        tab !== "Agents" && !!runs.length && ui.col({ key: tab, ...full, grow: 1, minH: 0, scrollY: true, gap: 24 }, visible.map(([title, items]) =>
             !!items.length && ui.col({ key: title, ...full, gap: 10 }, [
                 ui.row(line, [text(title, { weight: "medium" }), note(String(items.length))]),
                 ...items.map(run => card(run, open)),

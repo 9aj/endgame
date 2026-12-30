@@ -10,6 +10,10 @@ module.exports = plugin.defineWindow((ctx) => {
     const System = ctx.GetService("System")
     const Toast = ctx.GetService("Toast")
     const changed = ctx.CreateSignal()
+    const learning = require("./learning.js")
+    const agentsPage = require("./agents.js")
+    let settings = {}
+    let selected
     let runs = []
     let stopped = false
     let loaded = false
@@ -22,6 +26,8 @@ module.exports = plugin.defineWindow((ctx) => {
     const path = id => id + ".json"
 
     async function refresh() {
+        const preferences = await App.ReadDataFileAsync("learning")
+        const updated = preferences ? JSON.parse(preferences) : {}
         const files = (await App.ListDataDirAsync("")) || []
         const next = []
         for (const file of files) {
@@ -39,7 +45,8 @@ module.exports = plugin.defineWindow((ctx) => {
             next.push(run)
         }
         next.sort((a, b) => b.started - a.started)
-        if (loaded && JSON.stringify(next) === JSON.stringify(runs)) return
+        if (loaded && JSON.stringify(next) === JSON.stringify(runs) && JSON.stringify(updated) === JSON.stringify(settings)) return
+        settings = updated
         const live = next.filter(active).length
         const pending = next.filter(attention).length
         if (!loaded || live !== running || pending !== waiting) {
@@ -143,14 +150,74 @@ module.exports = plugin.defineWindow((ctx) => {
         return ref.trim()
     }
 
+    async function rate(profile) {
+        const ref = await Dialog.SelectAsync({
+            title: "Rate an output", placeholder: "Search tasks",
+            options: profile.attempts.map(a => ({
+                value: a.ref, label: a.run.prompt.split("\n")[0],
+                description: "Round " + a.round + " · " + a.state + " · " + a.run.id.slice(0, 8) + (a.rating ? a.rating.advice ? " · Rejected" : " · Accepted" : ""),
+            })),
+        })
+        const attempt = profile.attempts.find(a => a.ref === ref)
+        if (!attempt) return
+        const decision = await Dialog.SelectAsync({
+            title: "Rate output · round " + attempt.round, body: attempt.run.prompt,
+            options: [
+                { value: "view", label: "Inspect run" },
+                { value: "accept", label: "Accept" },
+                { value: "reject", label: "Reject and teach" },
+                ...(attempt.rating ? [{ value: "clear", label: "Remove rating" }] : []),
+            ],
+        })
+        if (!decision) return
+        if (decision === "view") return studio.detail(attempt.run)
+        const ratings = { ...profile.ratings }
+        if (decision === "clear") delete ratings[ref]
+        if (decision === "accept") ratings[ref] = { at: System.Now() }
+        if (decision === "reject") {
+            const detail = await Dialog.PromptAsync({ title: "What went wrong?", initial: attempt.rating?.detail || "" })
+            if (!detail?.trim()) return
+            const advice = await Dialog.PromptAsync({
+                title: "What should this agent do next time?", initial: attempt.rating?.advice || "",
+                body: "Your guidance becomes part of this agent’s system instructions on future flows in this project.",
+            })
+            if (!advice?.trim()) return
+            if (advice.length > 500) return Toast.Error("Keep guidance to 500 characters or fewer")
+            ratings[ref] = { at: System.Now(), detail: detail.trim(), advice: advice.trim() }
+        }
+        return { ratings }
+    }
+
+    async function update(profile, command) {
+        if (command === "reset" && !await Dialog.ConfirmAsync({
+            title: "Reset learned guidance?", confirmLabel: "Reset",
+            body: "Ignore earlier lessons for this project, role, agent and model. Run history and metrics stay available.",
+        })) return
+        const entry = settings[profile.id] || {}
+        const patch = command === "rate" ? await rate(profile)
+            : command === "reset" ? { reset: System.Now() } : { paused: !entry.paused }
+        if (!patch) return
+        const next = { ...settings, [profile.id]: { ...entry, ...patch } }
+        const result = await App.WriteDataFileAsync("learning", JSON.stringify(next))
+        if (!result.ok) return Toast.Error("Cannot save learning settings", result.error)
+        settings = next
+        changed.Fire()
+    }
+
     async function launch(data) {
         const { directory, prompt, workflow } = data
         const cli = App.Arg("flows-cli") ? { program: App.Arg("flows-cli"), args: [] } : App.CliCommand()
         if (!cli) return Toast.Error("OpenCode CLI unavailable")
+        await refresh()
+        const guidance = learning.guidance(data, learning.profiles(runs, settings))
+        const applied = Object.entries(guidance).map(([key, text]) => {
+            const [step, reviewer] = key.split("/")
+            return "Step " + (Number(step) + 1) + (reviewer ? " · Reviewer " + (Number(reviewer) + 1) : "") + "\n" + text
+        }).join("\n\n")
         if (!await Dialog.ConfirmAsync({ title: "Start flow?", confirmLabel: "Start flow",
-            body: directory + "\n" + prompt + "\n\n" + require("./definition.js").summary(workflow) })) return
+            body: directory + "\n" + prompt + "\n\n" + require("./definition.js").summary(workflow) + (applied ? "\n\nLearned system guidance\n" + applied : "") })) return
         const id = System.RandomId()
-        const run = { ...data, id, cli, stage: "Starting", started: System.Now(), history: [], reviewers: [] }
+        const run = { ...data, guidance, id, cli, stage: "Starting", started: System.Now(), history: [], reviewers: [] }
         const result = await App.WriteDataFileAsync(path(id), JSON.stringify(run))
         if (!result.ok) return Toast.Error("Cannot save flow", result.error)
         const child = Process.Spawn({ program: App.Arg("flows-node") || "node", args: [worker, "--state", App.PluginDataDir() + "/" + path(id)], detached: true })
@@ -222,6 +289,13 @@ module.exports = plugin.defineWindow((ctx) => {
             const tab = selection && selection.revision === props.revision ? selection.tab : props.tab || "All"
             return view.Memo("flows", changed.Version() + "-" + props.revision, () => dashboard({
                 tab, select: value => select(value, props.revision),
+                agents: () => agentsPage({
+                    profiles: learning.profiles(runs, settings), selected,
+                    choose: id => { selected = id; changed.Fire() },
+                    update: (profile, command) => action(() => update(profile, command)),
+                    inspect: (title, body) => action(() => Dialog.AlertAsync({ title, body })),
+                    open: run => action(() => studio.detail(run)), configure: action(configure),
+                }),
                 runs, loaded, active, attention, configure: action(configure), start: action(studio.start),
                 open: run => action(() => studio.detail(run)),
             }))

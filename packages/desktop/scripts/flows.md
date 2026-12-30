@@ -6,6 +6,35 @@ plugins from disk. Choose the Sidebar layout in Settings to see it below Automat
 
 Open **Flows** to see running flows first, followed by runs that need attention
 and completed runs. Select a run to see its full execution plan and activity.
+Click either sidebar count to filter the list to **Running** or **Needs attention**.
+
+## Agent history and learning
+
+**Flows → Agents** groups activity by project directory, role, configured agent
+and model. Defaults are grouped as defaults even if the underlying CLI choice
+changes. Prompt versions compare step guidance and the learned system addition.
+The provider's base prompt and individual tasks are outside this comparison.
+
+The automated rejection rate counts implementation rounds with blocking
+findings out of reviewed rounds with a known result. Parallel reviews count
+once. Failed checks, incomplete reviews and human ratings are separate.
+**Rate output** lets you accept a result or record a mistake and teach a
+correction. Ratings apply only to that output. They do not affect GitHub.
+
+Learning starts enabled. Flows maps check failures, blocking findings and
+invalid verdicts to predefined lessons. Reviewers can suggest an issue category.
+Flows falls back to matching keywords in the local evidence. It uses up to four lessons
+from the twelve most recent memories, prioritizing explicit corrections and
+recurring issues. Raw output stays out of future system prompts. Review the
+guidance before starting a flow. The worker supplies it through the CLI's
+configured instruction files, scoped to that step and reviewer. Running
+flows keep the guidance they started with.
+
+**Pause** disables the addition for future runs. **Reset** ignores earlier
+lessons and retains the underlying local history and ratings. Treat guidance
+as model-visible and keep credentials out of it.
+
+## Setup
 
 Use Node.js 22 or newer, Git with Git Credential Manager, a configured default
 OpenCode model and the matching `opencode-cli.exe` beside the desktop executable.
@@ -15,7 +44,7 @@ if none was found. Override these paths with `--flows`, `--flows-cli` or
 `--flows-node`. To supply all three explicitly, quit OpenCode Dev and run
 `pwsh scripts/flows.ps1` from `packages/desktop`.
 
-Use **Flows → Agents** to select the agent and model for each role.
+Use **Flows → Configure agents** to select the agent and model for each role.
 Choose **Default agent** and **Default model** to follow the CLI settings.
 For a project-specific agent or model missing from the list, enter its ID.
 The choices apply to new flows on this desktop. Each run keeps its own copy.
