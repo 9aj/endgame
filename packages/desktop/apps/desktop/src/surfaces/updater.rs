@@ -322,14 +322,6 @@ pub(crate) fn sync_install_on_quit_pref() {
     opencode_feature_updater::set_install_on_quit(enabled);
 }
 
-/// Starts the update service after the first frame when this build updates itself.
-#[cfg(not(target_arch = "wasm32"))]
-pub fn start_if_packaged(s: &mut App) {
-    sync_auto_check_pref();
-    sync_install_on_quit_pref();
-    opencode_feature_updater::start_if_packaged(s);
-}
-
 /// Reactive revision of the updater's view and answers (`0` on `wasm32`, where no updater
 /// runs): what plugin signals (`Updater.StateChanged`), polls and surface stamps follow. A
 /// download's bytes never move it ([`progress_revision_untracked`]).

@@ -258,25 +258,9 @@ impl HostGate {
     }
 }
 
-fn eval_host_gate(decision: Decision) -> HostGate {
-    if !decision.allowed() || decision == Decision::OptedIn {
-        return HostGate::Policy(decision);
-    }
-    if config::env_autoupdate_disabled() {
-        return HostGate::EnvDisabled;
-    }
-    if config::is_nix_install() {
-        return HostGate::PackageManaged;
-    }
-    HostGate::Policy(decision)
-}
-
+// Endgame updates are reviewed in Git and built locally, including packaged builds.
 fn host_gate() -> HostGate {
-    static GATE: OnceLock<HostGate> = OnceLock::new();
-    if crate::registered_config().is_none() {
-        return eval_host_gate(start_decision());
-    }
-    *GATE.get_or_init(|| eval_host_gate(start_decision()))
+    HostGate::PackageManaged
 }
 
 pub fn is_suppressed() -> bool {
