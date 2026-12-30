@@ -1,4 +1,4 @@
-# GitHub Flows preview
+# Desktop Flows
 
 Open `target/dev-fast/opencode-desktop.exe` directly in your local Windows
 build. Flows is enabled automatically in Windows builds that load built-in
@@ -17,16 +17,57 @@ Choose **Default agent** and **Default model** to follow the CLI settings.
 For a project-specific agent or model missing from the list, enter its ID.
 The choices apply to new flows on this desktop. Each run keeps its own copy.
 
-Open **Flows → +** to preview the six steps. Choose **Edit** on either agent
-step to configure its model, instructions or saved workflow for this run.
-**Save workflow** stores the role and its instructions. The implementer also
-saves the check command. Combine saved workflows with **Load saved workflow**.
-**Save template** stores both roles and the checks together. Loading a template
-keeps your current project and task. These presets are local to this desktop.
+Open **Flows → +**. Use **+ Step** to add a step and **Edit** to rename,
+reorder, remove or configure it. Save an agent workflow for reuse in another
+flow or **Save template** for the full sequence. Loading a template keeps the
+current project and task. Presets live on this desktop.
+
+## YAML editor
+
+Choose **YAML** to edit the same steps or import a trusted .yaml or .yml file
+(up to 64 KiB). **Apply YAML** validates and updates the visual editor without
+starting a run. Export a file to share or version it. Applying and reopening
+regenerates YAML, losing comments and formatting. The project and task stay
+outside the file. For example, this workflow reviews locally before publication.
+
+```yaml
+version: 1
+rounds: 2
+steps:
+  - type: plan
+    instructions: Identify keyboard interactions to test.
+  - type: implement
+  - type: check
+    run: git diff --cached --check
+  - type: review
+    name: Accessibility
+    instructions: Check keyboard navigation and focus.
+  - type: publish
+  - type: review
+    name: Final review
+```
+
+Use 1–12 ordered steps. Each accepts an optional name. Plan, implement
+and review accept agent, model (provider/model) and instructions. Each plan
+and review starts a new read-only session. Plans inform subsequent agents.
+Use at most one implementer. Checks run shell commands and must leave the
+tracked and untracked files unchanged. Publish requires a passing check
+after implementation. Only reviews can follow it, and those post on the PR.
+Without publish the worker starts from local HEAD and leaves any edits staged
+in a separate worktree. It makes no GitHub requests itself.
+
+Failed checks and blocking findings after implementation restart at that
+step with feedback for the same implementer. The rounds setting limits total
+attempts to 1–3 (default 3). Earlier failures stop for human attention.
+
+The Node worker uses the bundled MIT-licensed js-yaml 5.6.2 ESM build from
+[npm](https://www.npmjs.com/package/js-yaml/v/5.6.2) in scripts/vendor/js-yaml.
+
+## Running a flow
 
 Click a run for its current step, round and activity. Times are relative to the
 first worker event. Click any entry for details. **Use as draft** copies a run
-into the editor without starting work. The last step records the handoff to
+into the editor without starting work. For published flows the last step records the handoff to
 GitHub. Check the linked PR for later reviews and the merge status.
 
 In the editor, confirm the local repository, describe the change and
@@ -34,11 +75,11 @@ enter a command that installs any needed dependencies and runs checks in a
 fresh worktree. Review the confirmation before starting. Use a trusted
 repository. The command runs on your machine as your account against
 agent-written code. A Git worktree separates files but provides no sandbox.
-The request becomes the PR title. Automated findings and implementation
+When publishing, the request becomes the PR title. Automated findings and implementation
 responses are published on GitHub using your Git identity and credentials.
 Keep secrets out of prompts, test output, source and commit messages.
 
-The Windows worker starts at the GitHub default branch. Each of up to three
+The default GitHub flow starts at the GitHub default branch. Each of up to three
 rounds resumes the implementer, runs checks, pushes a tested commit and asks
 a fresh read-only reviewer to evaluate the full diff. Failed checks consume a
 round and return their output to the implementer before publication. A clean

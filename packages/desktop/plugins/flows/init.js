@@ -14,7 +14,7 @@ module.exports = plugin.defineWindow((ctx) => {
     let stopped = false
     let folded = false
     let directory = ""
-    const active = run => run.stage !== "Human review" && run.stage !== "Needs you"
+    const active = run => run.stage !== "Human review" && run.stage !== "Needs you" && run.stage !== "Complete"
     const path = id => id + ".json"
 
     async function refresh() {
@@ -60,10 +60,6 @@ module.exports = plugin.defineWindow((ctx) => {
 
     function describe(choice) {
         return (choice?.agent || "Default agent") + " · " + (choice?.model || "Default model")
-    }
-
-    function summary(agents) {
-        return roles.map(role => role + "  " + describe(agents?.[role]) + (agents?.[role]?.instructions ? "\n" + agents[role].instructions : "")).join("\n")
     }
 
     async function configure() {
@@ -136,11 +132,11 @@ module.exports = plugin.defineWindow((ctx) => {
     }
 
     async function launch(data) {
-        const { directory, prompt, test, agents } = data
+        const { directory, prompt, workflow } = data
         const cli = App.Arg("flows-cli") ? { program: App.Arg("flows-cli"), args: [] } : App.CliCommand()
         if (!cli) return Toast.Error("OpenCode CLI unavailable")
-        if (!await Dialog.ConfirmAsync({ title: "Start GitHub flow?", confirmLabel: "Start flow",
-            body: directory + "\n" + prompt + "\n\n" + summary(agents) + "\n\nRun " + test + " on generated code as your user. Push changes, use the request as the PR title and post automated comments as you. Up to three rounds. You decide whether to merge." })) return
+        if (!await Dialog.ConfirmAsync({ title: "Start flow?", confirmLabel: "Start flow",
+            body: directory + "\n" + prompt + "\n\n" + require("./definition.js").summary(workflow) })) return
         const id = System.RandomId()
         const run = { ...data, id, cli, stage: "Starting", started: System.Now(), history: [], reviewers: [] }
         const result = await App.WriteDataFileAsync(path(id), JSON.stringify(run))
