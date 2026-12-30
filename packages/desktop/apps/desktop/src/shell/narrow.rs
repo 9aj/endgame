@@ -144,6 +144,7 @@ impl NarrowHost for App {
         let srv = canonical_route_server(self.checkout.active_untracked());
         match rune::Tracked::untracked(&self.route) {
             Route::Home => write!(out, "{}:{}:h", srv.len(), srv),
+            Route::Flows => write!(out, "{}:{}:f", srv.len(), srv),
             Route::Automations => write!(out, "{}:{}:a", srv.len(), srv),
             Route::Draft(id) => write!(out, "{}:{}:d:{id}", srv.len(), srv),
             Route::Session { server, id } => {

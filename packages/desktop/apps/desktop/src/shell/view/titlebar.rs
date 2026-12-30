@@ -25,6 +25,7 @@ const LIGHTS_W: f32 = 74.0;
 pub(crate) const NAV_HOME: &str = "shell-nav-home";
 pub(crate) const NAV_SEARCH: &str = "shell-nav-search";
 pub(crate) const NAV_NEW: &str = "shell-nav-new";
+pub(crate) const NAV_FLOWS: &str = "shell-nav-flows";
 pub(crate) const NAV_AUTOMATIONS: &str = "shell-nav-automations";
 
 /// Memoized narrow titlebar tabs trigger while the tabs drawer is closed, keyed on active tab
@@ -150,6 +151,7 @@ pub(super) fn titlebar(s: &App, p: &Pal, cx: &mut Cx<App>) -> Option<El> {
     let settings_open = s.settings_open();
     let route = rune::Tracked::untracked(&s.route);
     let home_open = *route == Route::Home && *s.gestures.home_open && !settings_open;
+    let flows_open = *route == Route::Flows && !settings_open;
     let auto_open = *route == Route::Automations && !settings_open;
     let nav_ver = (
         (p.theme, p.generation, p.dark, p.forced, p.readable, opencode_ui::readability::stamp()),
@@ -157,6 +159,7 @@ pub(super) fn titlebar(s: &App, p: &Pal, cx: &mut Cx<App>) -> Option<El> {
         crate::keymap::overrides::version(),
         home_open,
         auto_open,
+        flows_open,
         s.search_label(),
     );
     let nav = rune::memo("titlebar-nav", nav_ver, || {
@@ -168,6 +171,12 @@ pub(super) fn titlebar(s: &App, p: &Pal, cx: &mut Cx<App>) -> Option<El> {
             .child(home_button(p, home_open))
             .child(search_button(p, s.search_label()))
             .child(automations_button(p, auto_open))
+            .children(super::sidebar::flows_enabled().then(|| {
+                nav_button(p, "flows", "Flows", &ic::BRANCH, flows_open)
+                    .help("Flows")
+                    .matched(NAV_FLOWS).matched_crop().motion(GLIDE)
+                    .on_press(App::toggle_flows)
+            }))
     });
     let pinned_bar = super::sidebar::pinned_area::horizontal(s, p);
     let (visible_indices, sections) = crate::shell::navigation::tabs::horizontal_strip_indices(s);

@@ -58,7 +58,7 @@ impl PluginHostFeature {
                 } else if surface.starts_with("slot:sidebar.") {
                     !settings_open && live_slot
                 } else if surface.starts_with("slot:home.main:") {
-                    !settings_open && on_home && live_slot
+                    !settings_open && route.shows_main_slot(&p.half.id) && live_slot
                 } else if surface.starts_with("slot:new-session.composer.after:") {
                     !settings_open && on_draft && live_slot
                 } else if surface.starts_with("slot:session.message.menu:") {

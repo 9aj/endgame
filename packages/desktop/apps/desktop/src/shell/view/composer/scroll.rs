@@ -144,7 +144,7 @@ fn current_mounted(s: &App) -> Option<MountedRef<'_>> {
                 .map_or_else(|| s.checkout.active_untracked(), |t| &t.server);
             (server, id.as_str(), 2 | u8::from(cfg!(target_arch = "wasm32") && narrow))
         }
-        Route::Home | Route::Automations => return None,
+        Route::Home | Route::Automations | Route::Flows => return None,
     };
     let debug = if *Tracked::untracked(&s.diag.debug) { 4 } else { 0 };
     let floating = if crate::shell::focus_mode::is_active_untracked(s) { 8 } else { 0 };

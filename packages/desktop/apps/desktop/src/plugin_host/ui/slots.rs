@@ -163,6 +163,9 @@ pub(super) fn find_slots(app: &App, name: &str) -> Vec<SlotHit> {
     let mut found = Vec::new();
     for (i, p) in plugins.listed() {
         let c = p.half.contribs.borrow();
+        if name == SlotName::HomeMain.as_str() && !app.route.shows_main_slot(&p.half.id) {
+            continue;
+        }
         let mut matched = false;
         for s in c.slots.iter().filter(|s| s.spec.at.as_str() == name) {
             matched = true;
@@ -257,7 +260,7 @@ pub(super) fn active_context(app: &App) -> (&str, Option<Cow<'_, str>>) {
                 )
             }
         },
-        Route::Home | Route::Automations => {
+        Route::Home | Route::Automations | Route::Flows => {
             let server = crate::servers::runtime::active(app).as_str();
             let dir = app.home_selected().map(|p| Cow::Borrowed(p.directory.as_str()));
             (server, dir)
@@ -306,7 +309,12 @@ pub fn slot_with_orders(
 pub fn home_main_slots(app: &App, p: &Pal) -> Vec<El> {
     let Some(found) = some_slots(app, SlotName::HomeMain.as_str()) else { return Vec::new() };
     let server = norm_opt_str(Some(crate::servers::runtime::active(app).as_str()));
-    let dir = norm_opt_str(app.home_selected().map(|proj| proj.directory.as_str()));
+    let dir = norm_opt_str(app.gestures.home_return_tab.as_deref()
+        .filter(|_| *app.route == Route::Flows)
+        .and_then(|uid| app.tab(uid))
+        .map(|tab| tab.directory.as_str())
+        .filter(|dir| !dir.is_empty())
+        .or_else(|| app.home_selected().map(|proj| proj.directory.as_str())));
     let ph = hash_of(&(server, dir));
     render_ordered(app, p, found, |id| format!("slot:home.main:{id}"), ph, || {
         map([("server", opt_str(server)), ("directory", opt_str(dir))])

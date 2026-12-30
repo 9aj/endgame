@@ -151,6 +151,13 @@ pub(super) fn draft_region(s: &App, p: &Pal, panel_sz: (f32, f32)) -> El {
     }
 }
 
+pub(crate) fn flows_region(s: &App, p: &Pal) -> El {
+    let version = crate::plugin_host::ui::slots::slot_surfaces_version(s, opencode_plugin_spec::SlotName::HomeMain);
+    rune::region_with("flows-region", (p.theme, p.generation, version), || {
+        col().key("flows-region").grow(1.0).w_full().min_h(0.0).children(crate::plugin_host::home_main_slots(s, p))
+    })
+}
+
 /// Top-level `Route::Automations` cached region.
 pub(super) fn automations_region(s: &App, p: &Pal, panel_sz: [f32; 2]) -> El {
     let inputs = (

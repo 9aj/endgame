@@ -12,7 +12,7 @@ module.exports = plugin.defineWindow((ctx) => {
     const changed = ctx.CreateSignal()
     let runs = []
     let stopped = false
-    let folded = false
+    let loaded = false
     let directory = ""
     const active = run => run.stage !== "Human review" && run.stage !== "Needs you" && run.stage !== "Complete"
     const path = id => id + ".json"
@@ -35,7 +35,8 @@ module.exports = plugin.defineWindow((ctx) => {
             next.push(run)
         }
         next.sort((a, b) => b.started - a.started)
-        if (JSON.stringify(next) === JSON.stringify(runs)) return
+        if (loaded && JSON.stringify(next) === JSON.stringify(runs)) return
+        loaded = true
         runs = next
         changed.Fire()
     }
@@ -165,12 +166,6 @@ module.exports = plugin.defineWindow((ctx) => {
         lastTest: folder => runs.find(item => item.directory === folder)?.test || "",
     })
 
-    async function all() {
-        const id = await Dialog.SelectAsync({ title: "Flows", options: runs.map(r => ({ value: r.id, label: r.prompt, description: r.stage })) })
-        const run = runs.find(r => r.id === id)
-        if (run) await studio.detail(run)
-    }
-
     function action(fn) {
         return () => task.spawn(async () => {
             try { await fn() } catch (error) { Toast.Error("Flow unavailable", String(error)) }
@@ -180,28 +175,16 @@ module.exports = plugin.defineWindow((ctx) => {
     ctx.Disposing.Connect(() => { stopped = true })
     if (worker) task.defer(poll)
     ctx.AddCommand({ id: "new", title: "New flow", hidden: () => !worker, run: action(studio.start) })
+    const dashboard = require("./dashboard.js")
     ctx.AddSlot({
-        id: "flows", at: "sidebar.section",
+        id: "flows", at: "home.main",
         render(view, props) {
             if (!worker) return null
-            if (props.directory) directory = props.directory
-            const row = { w: "full", minH: 28, px: 8, gap: 6, radius: 6, hover: "surface-hover", role: "button" }
-            const label = { size: 13, color: "text-chrome", grow: 1, minW: 0, truncate: true }
-            return view.Memo("flows", changed.Version(), () => ui.col({ w: "full", gap: 2 }, [
-                ui.row({ w: "full" }, [
-                    ui.row({ ...row, w: 0, grow: 1, onPress: () => { folded = !folded; changed.Fire() } }, [
-                        ui.text(folded ? "›  Flows" : "⌄  Flows", { ...label, weight: "medium" }),
-                    ]),
-                    ui.row({ ...row, w: 30, help: "Configure flow agents", onPress: action(configure) }, [ui.icon("settings-gear", { size: 14, color: "icon-weak" })]),
-                    ui.row({ ...row, w: 30, help: "New flow", onPress: action(studio.start) }, [ui.text("+", { size: 17, color: "text-chrome" })]),
-                ]),
-                !folded && !runs.length && ui.row({ ...row, onPress: action(studio.start) }, [ui.text("Start a flow", { ...label, color: "text-weak" })]),
-                ...(!folded ? runs.slice(0, 4).map(run => ui.row({ ...row, key: run.id, onPress: action(() => studio.detail(run)) }, [
-                    ui.text(run.prompt.split("\n")[0], label),
-                    ui.text(run.stage, { size: 11, color: active(run) ? "text-weak" : "text-interactive", noWrap: true }),
-                ])) : []),
-                !folded && runs.length > 4 && ui.row({ ...row, onPress: action(all) }, [ui.text("All flows (" + runs.length + ")", label)]),
-            ]))
+            directory = props.directory || ""
+            return view.Memo("flows", changed.Version(), () => dashboard({
+                runs, loaded, active, configure: action(configure), start: action(studio.start),
+                open: run => action(() => studio.detail(run)),
+            }))
         },
     })
 })

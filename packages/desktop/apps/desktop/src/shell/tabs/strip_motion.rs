@@ -369,7 +369,7 @@ pub(crate) fn flush_pending_closes(s: &mut App) {
     let mut tx = Tx::default();
     let drain = apply_pending_closes(s, close, &[], &mut tx);
     if (drain.saw_archive_close || drain.saw_user_close) && s.tabs.is_empty() {
-        if !s.settings_open() && *s.route != crate::Route::Automations {
+        if !s.settings_open() && !matches!(*s.route, crate::Route::Automations | crate::Route::Flows) {
             s.open_home(&mut tx);
         } else {
             *s.gestures.home_open = true;
