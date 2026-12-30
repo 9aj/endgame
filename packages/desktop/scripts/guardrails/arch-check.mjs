@@ -38,21 +38,19 @@ const CORE_FORBID_UNSAFE = [
   "crates/opencode-ui/src/lib.rs",
 ];
 
-const FEATURE_UNSAFE_ALLOWLIST = new Set(["egg", "office", "open-in"]);
+const FEATURE_UNSAFE_ALLOWLIST = new Set(["egg", "open-in"]);
 
 const CORE_ISOLATION = {
   "opencode-kernel": new Set([
     "session-view",
     "terminal",
     "browser-pane",
-    "office-preview",
     "opencode-storage",
   ]),
   "opencode-runtime": new Set([
     "session-view",
     "terminal",
     "browser-pane",
-    "office-preview",
     "opencode-storage",
   ]),
   "opencode-ui": new Set([
@@ -60,7 +58,6 @@ const CORE_ISOLATION = {
     "opencode-storage",
     "terminal",
     "browser-pane",
-    "office-preview",
     "opencode-runtime",
   ]),
   "opencode-code-view": new Set([
@@ -68,7 +65,6 @@ const CORE_ISOLATION = {
     "opencode-storage",
     "terminal",
     "browser-pane",
-    "office-preview",
     "opencode-runtime",
   ]),
   "opencode-pickers": new Set([
@@ -77,7 +73,6 @@ const CORE_ISOLATION = {
     "opencode-storage",
     "terminal",
     "browser-pane",
-    "office-preview",
     "opencode-runtime",
   ]),
   "session-view": new Set([
@@ -91,7 +86,6 @@ const CORE_ISOLATION = {
     "opencode-storage",
     "terminal",
     "browser-pane",
-    "office-preview",
     "opencode-runtime",
   ]),
   "opencode-plugin-runtime": new Set([
@@ -99,11 +93,10 @@ const CORE_ISOLATION = {
     "opencode-storage",
     "terminal",
     "browser-pane",
-    "office-preview",
   ]),
 };
 
-const EXCLUDED_MANIFESTS = new Set(["apps/browser-engine/Cargo.toml", "apps/office-engine/Cargo.toml", "crates/office-preview/Cargo.toml"]);
+const EXCLUDED_MANIFESTS = new Set(["apps/browser-engine/Cargo.toml"]);
 const EXCEPTIONS_FILE = "scripts/arch-check-exceptions.txt";
 
 const errors = [];

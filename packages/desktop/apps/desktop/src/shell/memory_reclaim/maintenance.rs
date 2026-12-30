@@ -15,11 +15,6 @@
 //!    is untouched and reloaded on demand). Guard: no visible browser tab (`visible_tabs().is_empty()`)
 //!    and no focused browser plugin editor (covering blank new-tab address bars). Never detaches
 //!    or alters live browser tabs/panes.
-//! 2. **`office.rest` (no-open-docs GPU pool trim)** (`#[cfg(feature = "office")]`) — Guard:
-//!    `!crate::office::is_open()` (`memory_bytes() == (0, 0)`). Sends `Request::TrimGpuPool` only
-//!    if a sidecar GPU lane epoch is still active (`engine::send` never spawns the sidecar).
-//!    Open Office documents keep their `+/- 1` scroll-prefetch pages untouched (`office::registry::poll`
-//!    already evicts off-page bitmaps after 30 s idle).
 //! 3. **`switcher.rest_search`** (active + parked servers, run in `sweep_current_server`) — Guard:
 //!    `!crate::switcher::is_search_open(s)` plus `search_index::rest`'s own `IDLE` (`10 s`) gate,
 //!    protecting active sibling windows sharing a `ServerPeer`. Reclaims parked servers that
@@ -80,8 +75,6 @@
 //! - Active-server `MdStore` encoded-byte eviction (`md_bytes`): spinner redraws bump `frame`
 //!   past static memoized rows' `last_frame`, so `md_bytes` stays `full_rest`-only (while
 //!   `MediaStore` `ref_bytes` evicts off-tab entries safely via explicit visible-tab hash pins).
-//! - Open-document `office::on_rest()`: strips adjacent `+/- 1` scroll-prefetch neighbor pages on
-//!   actively scrolled documents.
 //! - Unpinned `plugins.shared.images.rest()`: full rest drops source-keyed images down to `16 MiB`
 //!   without visibility pins once the window is completely idle (`10 s` zero redraws).
 //! - `slot:session.message.footer:` `> 256` wipe: visible timeline rows render footers; wiping
@@ -557,10 +550,6 @@ fn run_quiet_cleanups(s: &mut App) {
             store.checkpoint_idle();
         }
         crate::surfaces::browser::rpc::trim_cold_captures(s);
-    }
-    #[cfg(feature = "office")]
-    if !crate::office::is_open() {
-        let _ = crate::office::on_rest();
     }
     crate::view::tab_preview::trim_idle(s);
     super::trim_view_tls_and_web_fetch(s);

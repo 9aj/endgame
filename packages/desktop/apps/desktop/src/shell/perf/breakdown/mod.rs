@@ -152,13 +152,6 @@ pub(super) fn collect(app: &App, now: Instant, has_rune_rewind: bool) -> Breakdo
         push("app.browser.github_pr", crate::plugin_host::native::browser::github_pr::estimated_bytes());
     }
 
-    #[cfg(feature = "office")]
-    {
-        let (docs, bitmaps) = crate::office::memory_bytes();
-        push("app.office.docs", docs);
-        push("app.office.bitmaps", bitmaps);
-        push("app.office.shared_surfaces", crate::office::gpu_lane::host_shared_surface_bytes());
-    }
 
     let (storage_cache, storage_sqlite) = crate::storage::memory_bytes();
     push("app.storage.cache", storage_cache);
