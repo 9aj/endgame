@@ -14,13 +14,13 @@ export async function buildAppArchive(channel: string, _version: string, options
   const root = explicit ? path.resolve(explicit) : DEFAULT_WEB_DIR
   if (!existsSync(root)) {
     throw new Error(
-      `Rune Web bundle not found at ${root}. Build packages/desktop/apps/web (cd packages/desktop && pwsh scripts/web.ps1 -NoServe), set OPENCODE_WEB_DIR, or pass --skip-web-ui for a headless build.`,
+      `Rune Web bundle not found at ${root}. Check OPENCODE_WEB_DIR or unset it to build without web assets.`,
     )
   }
   const missing = REQUIRED_WEB_ASSETS.filter((asset) => !existsSync(path.join(root, asset)))
   if (missing.length > 0) {
     throw new Error(
-      `Rune Web bundle at ${root} is incomplete (missing ${missing.join(", ")}). Rebuild packages/desktop/apps/web or pass --skip-web-ui for a headless build.`,
+      `Rune Web bundle at ${root} is incomplete (missing ${missing.join(", ")}). Provide a complete OPENCODE_WEB_DIR or pass --skip-web-ui for a headless build.`,
     )
   }
   return AppArchive.encode(

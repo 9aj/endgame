@@ -30,7 +30,7 @@ if (outdir === path.join(dir, "dist-node")) {
 const bundleOnly = process.argv.includes("--bundle-only")
 const single = process.argv.includes("--single")
 const skipInstall = process.argv.includes("--skip-install")
-const skipWebUi = process.argv.includes("--skip-web-ui")
+const skipWebUi = !process.env.OPENCODE_WEB_DIR?.trim() || process.argv.includes("--skip-web-ui")
 const appArchiveOnly = process.argv.includes("--app-archive-only")
 const highlights = Script.preview ? undefined : embed(process.env.OPENCODE_RELEASE_NOTES)
 const requestedArchive = process.env.OPENCODE_APP_ARCHIVE

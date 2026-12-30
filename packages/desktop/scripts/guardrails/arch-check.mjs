@@ -623,30 +623,9 @@ let appFieldStats = { direct: 0, wrappers: 0, wrapperSubfields: 0, effective: 0 
   }
 }
 
-// ── Rule 6: Unified web library (resolved from cargo metadata) ────────────────
-
-{
-  const web = wsByName.get("opencode-web");
-  if (!web) {
-    errors.push("apps/web/Cargo.toml: opencode-web missing from workspace members");
-  } else {
-    const webDeps = adj.get(web.id) ?? [];
-    const hasDesktopNormal = webDeps.some(
-      (d) => wsMeta.get(d.wsId)?.name === "opencode-desktop" && d.kinds.has("normal"),
-    );
-    if (!hasDesktopNormal) {
-      errors.push(`${web.manifestRel}: must have a normal dependency on opencode-desktop`);
-    }
-    const dupFeatures = webDeps
-      .filter((d) => wsMeta.get(d.wsId)?.tier === "feature")
-      .map((d) => wsMeta.get(d.wsId).name)
-      .sort();
-    if (dupFeatures.length > 0) {
-      errors.push(
-        `${web.manifestRel}: duplicates features/* dependencies (${dupFeatures.join(", ")}); depend on opencode-desktop instead`,
-      );
-    }
-  }
+// Rule 6: the Windows desktop and installer must stay in the workspace.
+for (const name of ["opencode-desktop", "opencode-rune-setup"]) {
+  if (!wsByName.has(name)) errors.push("Missing Windows workspace member " + name);
 }
 
 // ── Rules 7, 8, 10: Flush tracked Rust source scan errors ─────────────────────

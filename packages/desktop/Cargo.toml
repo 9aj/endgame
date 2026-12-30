@@ -5,7 +5,6 @@ members = [
     "apps/desktop-library",
     "apps/desktop-thin",
     "apps/installer",
-    "apps/web",
     "features/annotations",
     "features/automations",
     "features/browser",
