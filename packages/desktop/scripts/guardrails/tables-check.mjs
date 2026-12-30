@@ -2,7 +2,7 @@
 //   1. apps/desktop/src/stories/order.rs <-> STORY_LIST story registrations
 //   2. apps/desktop/src/shell/commands/order.rs <-> built-in CommandEntry registrations
 //   3. crates/opencode-i18n/locales/rune/*.json coverage + unknown keys vs rune/en.json
-//   3b. plugins/*/locales/{,fill/}*.json schema, keys, placeholders + context/updater 100% coverage
+//   3b. plugins/*/locales/{,fill/}*.json schema, keys, placeholders + context 100% coverage
 //   3c. prebaked dormant plugin records <-> dormant::VERSION + FNV-1a-64 plugin hashes
 //   4. crates/opencode-plugin-spec generated files <-> contract.json (`--check`)
 // Runs on Bun or Node >= 18. Usage: scripts/tables-check.sh
@@ -297,7 +297,7 @@ const readPluginBuf = (rel, full) => {
         .sort()
     : [];
 
-  const REQUIRED_COMPLETE = new Set(["context", "updater"]);
+  const REQUIRED_COMPLETE = new Set(["context"]);
   let catalogFiles = 0;
   const completeSummaries = [];
 

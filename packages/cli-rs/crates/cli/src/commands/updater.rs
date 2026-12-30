@@ -22,14 +22,12 @@ use serde_json::Value;
 use tokio::process::Command;
 use tokio::runtime::Handle;
 use tokio::sync::Semaphore;
-use tokio::task::JoinHandle;
 
 use super::upgrade::version::Version;
 use crate::help::{ARTIFACT, CHANNEL, VERSION};
 
 const CHECK_TIMEOUT: Duration = Duration::from_secs(10);
 const WINGET_TIMEOUT: Duration = Duration::from_secs(60);
-const POLL_INTERVAL: Duration = Duration::from_secs(600);
 const WINGET_PACKAGE: &str = "Anomaly.OpenCode";
 const WINGET_ARGS: &[&str] = &[
     "search",
@@ -133,14 +131,10 @@ struct Updater {
     proxy: AppProxy,
     shared: Arc<Shared>,
     next_call: Cell<u64>,
-    poller: Option<JoinHandle<()>>,
 }
 
 impl Drop for Updater {
     fn drop(&mut self) {
-        if let Some(poller) = &self.poller {
-            poller.abort();
-        }
         UI.with(|ui| ui.borrow_mut().remove(&self.id));
     }
 }
@@ -153,7 +147,7 @@ impl Updater {
     }
 }
 
-/// Starts the TUI update source and (for non-local unified installs) its 10-minute background poller.
+/// Provides manual update checks and installs for the TUI.
 pub fn start(tui: &Rc<Tui>, paths: Paths, remote: bool) -> Rc<dyn Source> {
     static NEXT_ID: AtomicU64 = AtomicU64::new(1);
     let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
@@ -170,18 +164,7 @@ pub fn start(tui: &Rc<Tui>, paths: Paths, remote: bool) -> Rc<dyn Source> {
         gate: Semaphore::new(1),
         state: Mutex::new(State { installing: None, installed_version: VERSION.to_owned(), last_notice: None }),
     });
-    let poller = (VERSION != "local" && CHANNEL != "local" && bundle::unified_server().is_some()).then(|| {
-        let (shared, proxy) = (shared.clone(), proxy.clone());
-        runtime.spawn(async move {
-            let mut interval = tokio::time::interval(POLL_INTERVAL);
-            interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
-            loop {
-                interval.tick().await;
-                poll_once(&shared, &proxy, id).await;
-            }
-        })
-    });
-    Rc::new(Updater { id, remote, runtime, proxy, shared, next_call: Cell::new(1), poller })
+    Rc::new(Updater { id, remote, runtime, proxy, shared, next_call: Cell::new(1) })
 }
 
 /// Runs a single update check for `opencode upgrade --check` in unified installs.
