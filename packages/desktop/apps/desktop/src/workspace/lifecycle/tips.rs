@@ -115,21 +115,9 @@ impl Feature<App> for TipsFeature {
             builder.add_setup("workspace_html.waker", html_split::setup_waker);
             builder.add_close("workspace_html.close", html_split::on_close);
         }
-        // Known: reads `reconnect::down` via `is_connected()`.
-        builder
-            .schedule(crate::tick::stage::REACT_STATUS, "tips.poll", |s, _, tx| poll_system(s, tx))
-            .after("reconnect.poll");
+        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
+        builder.schedule(crate::tick::stage::REACT_STATUS, "table.poll", |s, _, tx| table_split::poll(s, tx));
     }
-}
-
-#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-fn poll_system(s: &mut App, tx: &mut Tx) -> bool {
-    poll(s, tx) | table_split::poll(s, tx)
-}
-
-#[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-fn poll_system(s: &mut App, tx: &mut Tx) -> bool {
-    poll(s, tx)
 }
 
 #[cfg(not(target_arch = "wasm32"))]

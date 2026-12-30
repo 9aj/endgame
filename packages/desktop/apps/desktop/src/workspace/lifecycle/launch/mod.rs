@@ -425,8 +425,6 @@ pub fn ready(s: &mut App, tx: &mut Tx) -> bool {
     crate::plugin_host::doze_owed(s);
     // The menu bar was built before the saved shortcuts loaded.
     crate::menubar::refresh();
-    #[cfg(not(target_arch = "wasm32"))]
-    crate::updater::start_if_packaged(s);
     // Deferred until launch settles (`engine_fetch`): engine download and leftover cookie-import sweep.
     #[cfg(not(target_arch = "wasm32"))]
     { let since = *s.clock; s.launch.engine_fetch = EngineFetch::Owed { since }; wake::arm_engine(rune::Tracked::untracked(&s.launch), since, tx); }

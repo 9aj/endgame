@@ -594,11 +594,11 @@ fn register_core_systems(b: &mut KernelBuilder<App>) {
     b.schedule(stage::REACT_STATUS, "session_state.poll", |s, _, tx| crate::session_state::poll(s, tx))
         .after("reconnect.poll")
         .per_server(|s, _, tx| { crate::session_state::poll(s, tx); false });
-    // Known: `tips.poll` can push a toast polled here, and closing an undo-delete toast calls
+    // Known: closing an undo-delete toast calls
     // `undo::toast_closed` -> `send_delete` before `REACT_SHELL`; precaution: `session_state.poll`
     // reads `sessions` before an undo-delete toast commits.
     b.schedule(stage::REACT_STATUS, "status_toast.poll", |s, now, tx| crate::status_toast::poll(s, now, tx))
-        .after_all(&["session_state.poll", "tips.poll"]);
+        .after("session_state.poll");
 
     b.schedule(stage::REACT_SHELL, "layout_state.poll", |s, now, tx| crate::layout_state::poll(s, now, tx));
     b.schedule(stage::REACT_SHELL, "session.landing", |s, _, tx| s.resolve_landing(tx));
