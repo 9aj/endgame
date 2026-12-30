@@ -136,9 +136,6 @@ impl PluginSourcesHost for App {
         self.checkout.active_untracked().clone()
     }
 
-    fn remote_gui_plugins_flag(&self, key: &ServerKey, dir: Option<&str>) -> Option<bool> {
-        crate::session::meta::flags::location_flag_untracked(self, key, dir, "remote_gui_plugins")
-    }
 
     fn project_scope_version(&self) -> u64 {
         let mut h = DefaultHasher::new();
