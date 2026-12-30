@@ -312,17 +312,6 @@ fn build_index(s: &dyn SettingsHost, inputs: &cache::IndexInputs<'_>) -> Vec<Ent
         );
     }
     add(Page::Experimental, "record-glitches", key!("rune.settings.developer.rewind.title"), Some(key!("rune.settings.developer.title")), None, "glitch record frames developer");
-    if selected.availability.can_index() && pages::extensions::remote_gui_plugins_visible(s) {
-        add(
-            Page::Extensions,
-            pages::extensions::REMOTE_GUI_TARGET,
-            key!("rune.settings.extensions.remoteGuiPlugins.title"),
-            Some(key!("settings.extensions.tab.plugins")),
-            Some(key!("rune.settings.extensions.remoteGuiPlugins.description")),
-            "allow load remote gui plugins web bundle server ui",
-        );
-        if let Some(e) = out.last_mut() { e.subtab = Some(ExtensionsTab::Plugins); }
-    }
     if s.settings().model_roles() {
         out.push(entry("models:roles".into(), &Page::Roles, t!("settings.roles.title"), Page::Models.label(), None, "subagents agents general explore title model", "", false));
     }

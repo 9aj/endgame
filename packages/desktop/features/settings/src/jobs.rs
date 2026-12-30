@@ -105,7 +105,6 @@ pub enum SettingsRequest {
         previous: String,
     },
     SetMcpApps { key: ServerKey, value: bool },
-    SetRemoteGuiPlugins { key: ServerKey, value: bool },
     LoadAgentModels { key: ServerKey },
     SetAgentModel {
         key: ServerKey,
@@ -160,7 +159,6 @@ pub enum SettingsReply {
         plugins: Result<Vec<PluginInfo>, ()>,
         skills: Option<Vec<SkillInfo>>,
         sources: Result<Vec<ConsoleMcp>, ()>,
-        remote_gui_plugins: Option<bool>,
     },
     PluginsReloaded {
         server: ServerKey,
@@ -229,7 +227,6 @@ pub enum SettingsReply {
         failed: Option<WireError>,
     },
     McpAppsSaved { key: ServerKey, value: bool, outcome: Result<(), FlagSaveError> },
-    RemoteGuiPluginsSaved { key: ServerKey, value: bool, outcome: Result<(), FlagSaveError> },
     AgentModelsLoaded {
         key: ServerKey,
         snapshot: Option<AgentModelsSnapshot>,
@@ -305,15 +302,7 @@ pub async fn execute_request(srv: &Server, request: SettingsRequest) -> Settings
             // 503 until the server's plugins load; a list that still fails keeps the last one.
             let skills = load_skills(srv, None).await;
             let sources = load_console_sources(srv, active_dir.as_deref(), default_dir.as_deref()).await;
-            let remote_gui_plugins = if cfg!(target_arch = "wasm32") || !server.is_sidecar() || !srv.is_local() {
-                match srv.flags(None).await {
-                    FlagsOutcome::Loaded { flags, .. } => flags.get("remote_gui_plugins").copied(),
-                    _ => None,
-                }
-            } else {
-                None
-            };
-            SettingsReply::ExtensionsLoaded { server, plugins, skills, sources, remote_gui_plugins }
+            SettingsReply::ExtensionsLoaded { server, plugins, skills, sources }
         }
         SettingsRequest::ReloadPlugins { server } => {
             SettingsReply::PluginsReloaded { server, plugins: load_plugins(srv, None).await }
@@ -442,10 +431,6 @@ pub async fn execute_request(srv: &Server, request: SettingsRequest) -> Settings
         SettingsRequest::SetMcpApps { key, value } => {
             SettingsReply::McpAppsSaved { key, value, outcome: save_experimental_flag(srv, "mcp_apps", value, true).await }
         }
-        SettingsRequest::SetRemoteGuiPlugins { key, value } => {
-            // Config.update reloads the location and emits config.updated; skip location/reload so pending prompts stay intact.
-            SettingsReply::RemoteGuiPluginsSaved { key, value, outcome: save_experimental_flag(srv, "remote_gui_plugins", value, false).await }
-        }
         SettingsRequest::LoadAgentModels { key } => {
             let snapshot = srv.get_json_with("/api/config", parse_global_agent_models_bytes).await.ok().flatten();
             SettingsReply::AgentModelsLoaded { key, snapshot }
@@ -523,16 +508,13 @@ fn finish_flag_save(host: &mut dyn SettingsHost, outcome: Result<(), FlagSaveErr
 /// Applies a completed [`SettingsReply`] back onto `host` on the UI thread.
 pub fn apply_reply(host: &mut dyn SettingsHost, reply: SettingsReply, tx: &mut Tx) {
     match reply {
-        SettingsReply::ExtensionsLoaded { server, plugins, skills, sources, remote_gui_plugins } => {
+        SettingsReply::ExtensionsLoaded { server, plugins, skills, sources } => {
             if !check_extensions_server(host, &server, tx) {
                 return;
             }
             let ext = &mut host.settings_pages_mut().extensions;
             if skills.is_some() {
                 ext.skills = skills;
-            }
-            if remote_gui_plugins.is_some() {
-                ext.remote_gui_flag = remote_gui_plugins;
             }
             ext.sources.apply(sources);
             apply_plugins_list(host, plugins, tx);
@@ -661,19 +643,6 @@ pub fn apply_reply(host: &mut dyn SettingsHost, reply: SettingsReply, tx: &mut T
             );
             let applied = finish_flag_save(host, outcome, value, t!("rune.settings.experimental.row.mcpApps.overridden"));
             host.on_mcp_apps_changed(&key, applied, tx);
-        }
-        SettingsReply::RemoteGuiPluginsSaved { key, value, outcome } => {
-            tx.instant();
-            crate::pages::experimental::step_server_flag(
-                &mut host.settings_pages_mut().remote_gui_plugins,
-                crate::pages::experimental::ServerFlagEvent::Saved { server: key.clone() },
-            );
-            let applied = finish_flag_save(host, outcome, value, t!("rune.settings.extensions.remoteGuiPlugins.overridden"));
-            if let Some(on) = applied {
-                let ext = &mut host.settings_pages_mut().extensions;
-                if ext.server == key { ext.remote_gui_flag = Some(on); }
-            }
-            host.on_remote_gui_plugins_changed(&key, applied, tx);
         }
         SettingsReply::AgentModelsLoaded { key, snapshot } => {
             if let Some(snapshot) = snapshot {
