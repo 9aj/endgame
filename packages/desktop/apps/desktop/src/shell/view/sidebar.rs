@@ -359,7 +359,6 @@ fn contents(s: &App, p: &Pal, top: f32, peek_shown: bool, inputs: impl std::hash
     let actions_el = show_actions.then(|| {
         let settings_open = s.settings_open();
         let route = rune::Tracked::untracked(&s.route);
-        let flows_open = *route == Route::Flows && !settings_open;
         let automations_open = *route == Route::Automations && !settings_open;
         let home = *route == Route::Home && *rune::Tracked::untracked(&s.gestures.home_open) && !settings_open;
         let actions_inputs = (
@@ -367,7 +366,7 @@ fn contents(s: &App, p: &Pal, top: f32, peek_shown: bool, inputs: impl std::hash
             opencode_i18n::locale().id(),
             session_view::scroller::device_scale().to_bits(),
             crate::keymap::overrides::version(),
-            (home, automations_open, flows_open, settings_open),
+            (home, automations_open, settings_open),
             s.search_label(),
         );
         rune::region_with("sidebar-actions", actions_inputs, || {
@@ -375,7 +374,7 @@ fn contents(s: &App, p: &Pal, top: f32, peek_shown: bool, inputs: impl std::hash
                 .key("sidebar-actions")
                 .w_full()
                 .gap(3.0)
-                .children(actions(p, home, automations_open, flows_open, s.search_label()))
+                .children(actions(p, home, automations_open, s.search_label()))
         })
     });
     let header_slots = crate::plugin_host::sidebar_header_slots(s, p);
@@ -430,8 +429,21 @@ fn contents(s: &App, p: &Pal, top: f32, peek_shown: bool, inputs: impl std::hash
 /// Plugin `sidebar.section` slots, placed below the navigation actions and above `NAV_GAP` in
 /// both Manual (`contents`) and Recent (`navigation::list::view`) sidebar layouts.
 pub(crate) fn plugin_sections(s: &App, p: &Pal) -> Option<El> {
-    let sections = crate::plugin_host::sidebar_section_slots(s, p);
-    (!sections.is_empty()).then(|| col().key("plugin-sidebar-sections").w_full().mt(10.0).gap(8.0).children(sections))
+    let (badges, sections) = crate::plugin_host::sidebar_section_slots(s, p);
+    if !flows_enabled() && sections.is_empty() {
+        return None;
+    }
+    let flows = flows_enabled().then(|| {
+        let open = *rune::Tracked::untracked(&s.route) == Route::Flows && !s.settings_open();
+        action_row(p, "nav-flows", &ic::BRANCH, "Flows", vec![], open)
+            .mt(3.0)
+            .child(el().grow(1.0))
+            .children(badges)
+            .matched(super::titlebar::NAV_FLOWS).matched_crop().motion(GLIDE)
+            .on_press(App::toggle_flows)
+    });
+    Some(col().key("sidebar-extras").w_full().children(flows)
+        .children((!sections.is_empty()).then(|| col().key("plugin-sidebar-sections").w_full().mt(10.0).gap(8.0).children(sections))))
 }
 
 /// Native sidebar header row (macOS/Linux side tabs), isolated in its own `"sidebar-header"`
@@ -461,7 +473,7 @@ fn native_header(
     rune::region_with("sidebar-header", inputs, || build_row(None))
 }
 
-fn actions(p: &Pal, home: bool, automations_open: bool, flows_open: bool, search_label: &'static str) -> Vec<El> {
+fn actions(p: &Pal, home: bool, automations_open: bool, search_label: &'static str) -> Vec<El> {
     let new = action_row(p, "new", &ic::EDIT, t!("command.session.new"), crate::keymap::Bind::TabNew.keycaps(), false)
         .matched(super::titlebar::NAV_NEW).matched_crop().motion(GLIDE)
         .preserve_focus_on_press(true)
@@ -482,13 +494,7 @@ fn actions(p: &Pal, home: bool, automations_open: bool, flows_open: bool, search
     let automations = action_row(p, "vertical-tabs-automations", &crate::automations::CLOCK, t!("automations.title"), vec![], automations_open)
         .matched(super::titlebar::NAV_AUTOMATIONS).matched_crop().motion(GLIDE)
         .on_press(|s: &mut App, tx: &mut Tx| crate::automations::toggle(s, tx));
-    let mut rows = vec![new, home, search, automations];
-    if flows_enabled() {
-        rows.push(action_row(p, "vertical-tabs-flows", &ic::BRANCH, "Flows", vec![], flows_open)
-            .matched(super::titlebar::NAV_FLOWS).matched_crop().motion(GLIDE)
-            .on_press(App::toggle_flows));
-    }
-    rows
+    vec![new, home, search, automations]
 }
 
 pub(crate) fn flows_enabled() -> bool {

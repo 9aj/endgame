@@ -225,6 +225,10 @@ pub(super) fn render_ordered(
 fn context_slots(app: &App, p: &Pal, at: SlotName) -> Vec<El> {
     let name = at.as_str();
     let Some(found) = some_slots(app, name) else { return Vec::new() };
+    render_context_slots(app, p, name, found)
+}
+
+fn render_context_slots(app: &App, p: &Pal, name: &str, found: Vec<SlotHit>) -> Vec<El> {
     let (server, dir) = active_context(app);
     let (srv, dir_ref) = (norm_opt_str(Some(server)), norm_opt_str(dir.as_deref()));
     let ph = hash_of(&(srv, dir_ref));
@@ -377,8 +381,15 @@ pub fn message_menu_slots(app: &App, p: &Pal, session: &str, message: &str, role
 }
 
 /// Plugins' `sidebar.section` slot content in the left navigation sidebar.
-pub fn sidebar_section_slots(app: &App, p: &Pal) -> Vec<El> {
-    context_slots(app, p, SlotName::SidebarSection)
+pub fn sidebar_section_slots(app: &App, p: &Pal) -> (Vec<El>, Vec<El>) {
+    let name = SlotName::SidebarSection.as_str();
+    let plugins = rune::Tracked::untracked(&app.plugins);
+    let (counts, sections): (Vec<_>, Vec<_>) = find_slots(app, name).into_iter()
+        .partition(|(i, _, id, _)| plugins.list[*i].manifest.id == "flows" && id == "counts");
+    // Counts span all projects. Switching sessions must not invalidate them.
+    let badges = render_ordered(app, p, counts, |id| format!("slot:{name}:{id}"), 0, || Data::Nil);
+    let sections = if sections.is_empty() { Vec::new() } else { render_context_slots(app, p, name, sections) };
+    (badges, sections)
 }
 
 /// Plugins' `sidebar.header` compact action slot content in the left navigation sidebar header.
