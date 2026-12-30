@@ -1,0 +1,10 @@
+{
+  "codex": {
+    "path": "C:\\Program Files\\Endgame\\codex.exe",
+    "sha256": "REPLACE_WITH_APPROVED_SHA256"
+  },
+  "claude": {
+    "path": "C:\\Program Files\\Endgame\\claude.exe",
+    "sha256": "REPLACE_WITH_APPROVED_SHA256"
+  }
+}
