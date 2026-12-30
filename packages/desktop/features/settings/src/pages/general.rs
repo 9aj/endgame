@@ -1,5 +1,5 @@
 //! Settings › General: spellcheck, app lifecycle (background service, Windows
-//! tray), and plugin-contributed app sections (`Updates`).
+//! tray), and plugin-contributed app sections.
 
 use opencode_i18n::{key, t};
 use opencode_ui::focus::FocusExt;
@@ -82,7 +82,7 @@ fn help_feedback_link_face(p: &Pal) -> El {
 }
 
 fn help_feedback_link<H: SettingsHost + 'static>(p: &Pal) -> El {
-    const URL: &str = "https://opencode.ai/desktop-feedback";
+    const URL: &str = "https://github.com/9aj/endgame/blob/master/packages/desktop/README.md";
     help_feedback_link_face(p).on_press(|s: &mut H, tx: &mut Tx| crate::open_external(s, URL, tx))
 }
 
