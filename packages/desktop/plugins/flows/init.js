@@ -195,23 +195,33 @@ module.exports = plugin.defineWindow((ctx) => {
         ])
     }
 
-    ctx.AddSlot({
-        id: "counts", at: "sidebar.section",
-        render(view) {
-            if (!worker) return null
-            return view.Memo("counts", counts.Version(), () => loaded ? ui.row({ gap: 10, align: "center" }, [
-                badge("refresh", running, "Running", "status-info"),
-                badge("circle-exclamation", waiting, "Needs attention", "status-warning"),
-            ]) : ui.box({ w: 0, h: 0 }))
-        },
-    })
+    for (const id of ["running", "attention"]) {
+        ctx.AddSlot({
+            id, at: "sidebar.section",
+            render(view) {
+                if (!worker) return null
+                return view.Memo(id, counts.Version(), () => {
+                    if (!loaded) return ui.box({ w: 0, h: 0 })
+                    return id === "running" ? badge("refresh", running, "Running", "status-info")
+                        : badge("circle-exclamation", waiting, "Needs attention", "status-warning")
+                })
+            },
+        })
+    }
+    let selection
+    function select(tab, revision) {
+        selection = { tab, revision }
+        changed.Fire()
+    }
     const dashboard = require("./dashboard.js")
     ctx.AddSlot({
         id: "flows", at: "home.main",
         render(view, props) {
             if (!worker) return null
             directory = props.directory || ""
-            return view.Memo("flows", changed.Version(), () => dashboard({
+            const tab = selection && selection.revision === props.revision ? selection.tab : props.tab || "All"
+            return view.Memo("flows", changed.Version() + "-" + props.revision, () => dashboard({
+                tab, select: value => select(value, props.revision),
                 runs, loaded, active, attention, configure: action(configure), start: action(studio.start),
                 open: run => action(() => studio.detail(run)),
             }))

@@ -4,7 +4,19 @@
 
 use opencode_kit::servers::ServerKey;
 
+static FLOW_VIEW: opencode_kernel::Slot<(&'static str, u64)> = opencode_kernel::Slot::new();
+
 impl crate::App {
+    pub(crate) fn flow_view(&self) -> (&'static str, u64) {
+        self.kernel.slots.try_get(&FLOW_VIEW).copied().unwrap_or(("All", 0))
+    }
+
+    pub(crate) fn show_flows(&mut self, tab: &'static str, tx: &mut rune::Tx) {
+        let revision = self.flow_view().1 + 1;
+        self.kernel.slots.insert(&FLOW_VIEW, (tab, revision));
+        self.open_landing(Route::Flows, tx);
+    }
+
     pub(crate) fn toggle_flows(&mut self, tx: &mut rune::Tx) {
         if *self.route == Route::Flows && !self.settings_open() {
             if let Some(uid) = self.gestures.home_return_tab.take()
@@ -16,7 +28,7 @@ impl crate::App {
             }
             return;
         }
-        self.open_landing(Route::Flows, tx);
+        self.show_flows("All", tx);
     }
 
     /// Keeps Home open when a returning window explicitly saved an empty tab list (`tabs: []`),

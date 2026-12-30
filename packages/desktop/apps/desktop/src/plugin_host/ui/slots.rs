@@ -319,8 +319,13 @@ pub fn home_main_slots(app: &App, p: &Pal) -> Vec<El> {
         .map(|tab| tab.directory.as_str())
         .filter(|dir| !dir.is_empty())
         .or_else(|| app.home_selected().map(|proj| proj.directory.as_str())));
-    let ph = hash_of(&(server, dir));
+    let view = (*app.route == Route::Flows).then(|| app.flow_view());
+    let ph = hash_of(&(server, dir, view));
     render_ordered(app, p, found, |id| format!("slot:home.main:{id}"), ph, || {
+        if let Some((tab, revision)) = view {
+            return map([("server", opt_str(server)), ("directory", opt_str(dir)),
+                ("tab", opt_str(Some(tab))), ("revision", Data::Number(revision as f64))]);
+        }
         map([("server", opt_str(server)), ("directory", opt_str(dir))])
     })
 }
@@ -385,9 +390,13 @@ pub fn sidebar_section_slots(app: &App, p: &Pal) -> (Vec<El>, Vec<El>) {
     let name = SlotName::SidebarSection.as_str();
     let plugins = rune::Tracked::untracked(&app.plugins);
     let (counts, sections): (Vec<_>, Vec<_>) = find_slots(app, name).into_iter()
-        .partition(|(i, _, id, _)| plugins.list[*i].manifest.id == "flows" && id == "counts");
+        .partition(|(i, _, id, _)| plugins.list[*i].manifest.id == "flows" && matches!(id.as_ref(), "running" | "attention"));
     // Counts span all projects. Switching sessions must not invalidate them.
-    let badges = render_ordered(app, p, counts, |id| format!("slot:{name}:{id}"), 0, || Data::Nil);
+    let badges = render_ordered_pairs(app, p, counts, |id| format!("slot:{name}:{id}"), 0, || Data::Nil, |_, id, badge| {
+        let tab = if id == "running" { "Running" } else { "Needs attention" };
+        rune::row().key(id).role("button").label(tab).h(24.0).px(3.0).center().radius(4.0).hover(p.hover)
+            .child(badge).on_press(move |s: &mut App, tx: &mut rune::Tx| s.show_flows(tab, tx))
+    }).into_iter().map(|(_, badge)| badge).collect();
     let sections = if sections.is_empty() { Vec::new() } else { render_context_slots(app, p, name, sections) };
     (badges, sections)
 }
