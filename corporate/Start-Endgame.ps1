@@ -12,6 +12,13 @@ if (!$Agent) { $Agent = Read-Host 'Choose codex or claude' }
 if ($Agent -notin 'codex', 'claude') { throw 'Choose codex or claude.' }
 
 $policy = Get-Content -LiteralPath "$PSScriptRoot/agents.json" -Raw | ConvertFrom-Json
+$proxy = $null
+if ($policy.proxy -isnot [string] -or
+    ![Uri]::TryCreate($policy.proxy, [UriKind]::Absolute, [ref]$proxy) -or
+    $proxy.Scheme -notin 'http','https' -or !$proxy.Host -or !$proxy.Port -or
+    $proxy.UserInfo -or $proxy.PathAndQuery -ne '/' -or $proxy.Fragment) {
+    throw 'Configure a managed HTTP or HTTPS proxy without embedded credentials in agents.json.'
+}
 $entry = $policy.$Agent
 if ($entry.path -notmatch '^[A-Za-z]:\\' -or [IO.Path]::GetFileName($entry.path) -ne "$Agent.exe" -or
     $entry.sha256 -notmatch '^[a-f0-9]{64}$' -or (Get-FileHash -LiteralPath $entry.path).Hash -ne $entry.sha256) {
@@ -36,6 +43,10 @@ $start = [Diagnostics.ProcessStartInfo]::new($entry.path)
 $start.UseShellExecute = $false
 $start.WorkingDirectory = $session
 $start.Environment.Clear()
+# Never inherit a user proxy or exclusions. Keep local browser login callbacks on loopback.
+$start.Environment['HTTP_PROXY'] = $proxy.AbsoluteUri
+$start.Environment['HTTPS_PROXY'] = $proxy.AbsoluteUri
+$start.Environment['NO_PROXY'] = 'localhost,127.0.0.1,::1,[::1]'
 foreach ($key in 'SystemRoot','WINDIR','USERPROFILE','LOCALAPPDATA','APPDATA','ProgramData','ProgramFiles',
                   'ProgramFiles(x86)','ComSpec','TEMP','TMP','USERNAME','USERDOMAIN','TERM','COLORTERM','LANG') {
     $value = [Environment]::GetEnvironmentVariable($key)
