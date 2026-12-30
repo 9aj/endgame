@@ -40,6 +40,7 @@ module.exports = plugin.defineWindow((ctx) => {
         changed.Fire()
     }
 
+    let timer
     async function poll() {
         if (stopped) return
         try {
@@ -47,7 +48,7 @@ module.exports = plugin.defineWindow((ctx) => {
         } catch (error) {
             Toast.Error("Cannot read flows", String(error))
         }
-        if (!stopped) task.delay(runs.some(active) ? 4 : 30, poll)
+        if (!stopped) timer = task.delay(runs.some(active) ? 3 : 30, poll)
     }
 
     const roles = ["Implementer", "Reviewer"]
@@ -62,7 +63,7 @@ module.exports = plugin.defineWindow((ctx) => {
     }
 
     function summary(agents) {
-        return roles.map(role => role + "  " + describe(agents?.[role])).join("\n")
+        return roles.map(role => role + "  " + describe(agents?.[role]) + (agents?.[role]?.instructions ? "\n" + agents[role].instructions : "")).join("\n")
     }
 
     async function configure() {
@@ -73,22 +74,27 @@ module.exports = plugin.defineWindow((ctx) => {
             options: roles.map(value => ({ value, label: value, description: describe(agents[value]) })),
         })
         if (!role) return
-        const current = agents[role] || {}
-        const agent = await chooseAgent(role, current)
-        if (agent == null) return
-        const model = await chooseModel(role, current)
-        if (model == null) return
-        agents[role] = { agent, model }
+        const choice = await choose(role, agents[role] || {}, directory)
+        if (!choice) return
+        agents[role] = choice
         const result = await App.WriteDataFileAsync("agents", JSON.stringify(agents))
         if (!result.ok) return Toast.Error("Cannot save agents", result.error)
         Toast.Success(role + " saved", describe(agents[role]))
     }
 
-    async function chooseAgent(role, current) {
+    async function choose(role, current, folder) {
+        const agent = await chooseAgent(role, current, folder)
+        if (agent == null) return
+        const model = await chooseModel(role, current)
+        if (model == null) return
+        return { agent, model }
+    }
+
+    async function chooseAgent(role, current, folder) {
         const server = ctx.GetService("Server")
         const options = [{ value: "auto", label: "Default agent" }]
         if (server.IsLocal()) {
-            const response = await server.RequestAsync("GET", "/api/agent", null, { directory, timeout: 5 })
+            const response = await server.RequestAsync("GET", "/api/agent", null, { directory: folder, timeout: 5 })
             const list = response.json?.data || response.json
             if (response.ok && Array.isArray(list)) {
                 for (const item of list) {
@@ -129,23 +135,14 @@ module.exports = plugin.defineWindow((ctx) => {
         return ref.trim()
     }
 
-    async function start() {
-        const folder = await Dialog.PromptAsync({ title: "GitHub project", initial: directory,
-            body: "Local checkout with a GitHub origin. The flow starts from its remote default branch.", confirmLabel: "Continue" })
-        if (!folder || !folder.trim()) return
-        directory = folder.trim()
-        const prompt = await Dialog.PromptAsync({ title: "New flow", placeholder: "What should change?", confirmLabel: "Continue" })
-        if (!prompt || !prompt.trim()) return
-        const test = await Dialog.PromptAsync({ title: "Local checks", initial: runs.find(r => r.directory === directory)?.test || "", placeholder: "npm ci && npm test",
-            body: "Enter a trusted command for a fresh worktree. It runs after each edit.", confirmLabel: "Continue" })
-        if (!test || !test.trim()) return
+    async function launch(data) {
+        const { directory, prompt, test, agents } = data
         const cli = App.Arg("flows-cli") ? { program: App.Arg("flows-cli"), args: [] } : App.CliCommand()
         if (!cli) return Toast.Error("OpenCode CLI unavailable")
-        const agents = await preferences()
         if (!await Dialog.ConfirmAsync({ title: "Start GitHub flow?", confirmLabel: "Start flow",
             body: directory + "\n" + prompt + "\n\n" + summary(agents) + "\n\nRun " + test + " on generated code as your user. Push changes, use the request as the PR title and post automated comments as you. Up to three rounds. You decide whether to merge." })) return
         const id = System.RandomId()
-        const run = { id, directory, prompt: prompt.trim(), test, cli, agents, stage: "Starting", started: System.Now(), history: [], reviewers: [] }
+        const run = { ...data, id, cli, stage: "Starting", started: System.Now(), history: [], reviewers: [] }
         const result = await App.WriteDataFileAsync(path(id), JSON.stringify(run))
         if (!result.ok) return Toast.Error("Cannot save flow", result.error)
         const child = Process.Spawn({ program: App.Arg("flows-node") || "node", args: [worker, "--state", App.PluginDataDir() + "/" + path(id)], detached: true })
@@ -154,33 +151,28 @@ module.exports = plugin.defineWindow((ctx) => {
             await refresh()
         })
         await refresh()
-        Toast.Info("Flow started", run.prompt)
+        if (timer) timer.cancel()
+        timer = task.delay(1, poll)
+        return run
     }
 
-    async function detail(run) {
-        const options = []
-        if (run.url) options.push({ value: "pr", label: "Review on GitHub", description: run.url })
-        if (run.tree) options.push({ value: "tree", label: "Open worktree", description: run.tree })
-        if (active(run)) options.push({ value: "stop", label: "Stop after current command" })
-        for (const item of run.history) options.push({ value: String(options.length), label: item.stage, description: item.detail })
-        if (!options.length) return Toast.Info(run.stage, run.prompt)
-        const pick = await Dialog.SelectAsync({ title: run.stage, body: run.prompt + "\n\n" + summary(run.agents), options })
-        if (pick === "pr" && run.url.startsWith("https://github.com/")) System.OpenExternal(run.url)
-        if (pick === "tree") System.OpenPath(run.tree)
-        if (pick === "stop") {
-            const result = await App.WriteDataFileAsync(path(run.id) + ".stop", "stop")
-            if (!result.ok) Toast.Error("Cannot stop flow", result.error)
-        }
-        if (pick && options[Number(pick)]) {
-            const step = options[Number(pick)]
-            await Dialog.AlertAsync({ title: step.label, body: step.description || run.prompt })
-        }
+    async function stop(run) {
+        if (!await Dialog.ConfirmAsync({ title: "Stop after the current command?", body: run.prompt })) return
+        const result = await App.WriteDataFileAsync(path(run.id) + ".stop", "stop")
+        if (!result.ok) Toast.Error("Cannot stop flow", result.error)
     }
+
+    const studio = require("./studio.js")(ctx, {
+        action, active, changed, choose, describe, launch, preferences, stop,
+        directory: () => directory,
+        find: id => runs.find(item => item.id === id),
+        lastTest: folder => runs.find(item => item.directory === folder)?.test || "",
+    })
 
     async function all() {
         const id = await Dialog.SelectAsync({ title: "Flows", options: runs.map(r => ({ value: r.id, label: r.prompt, description: r.stage })) })
         const run = runs.find(r => r.id === id)
-        if (run) await detail(run)
+        if (run) await studio.detail(run)
     }
 
     function action(fn) {
@@ -191,7 +183,7 @@ module.exports = plugin.defineWindow((ctx) => {
 
     ctx.Disposing.Connect(() => { stopped = true })
     if (worker) task.defer(poll)
-    ctx.AddCommand({ id: "new", title: "New flow", hidden: () => !worker, run: action(start) })
+    ctx.AddCommand({ id: "new", title: "New flow", hidden: () => !worker, run: action(studio.start) })
     ctx.AddSlot({
         id: "flows", at: "sidebar.section",
         render(view, props) {
@@ -205,11 +197,11 @@ module.exports = plugin.defineWindow((ctx) => {
                         ui.text(folded ? "›  Flows" : "⌄  Flows", { ...label, weight: "medium" }),
                     ]),
                     ui.row({ ...row, w: 30, help: "Configure flow agents", onPress: action(configure) }, [ui.icon("settings-gear", { size: 14, color: "icon-weak" })]),
-                    ui.row({ ...row, w: 30, help: "New flow", onPress: action(start) }, [ui.text("+", { size: 17, color: "text-chrome" })]),
+                    ui.row({ ...row, w: 30, help: "New flow", onPress: action(studio.start) }, [ui.text("+", { size: 17, color: "text-chrome" })]),
                 ]),
-                !folded && !runs.length && ui.row({ ...row, onPress: action(start) }, [ui.text("Start a flow", { ...label, color: "text-weak" })]),
-                ...(!folded ? runs.slice(0, 4).map(run => ui.row({ ...row, key: run.id, onPress: action(() => detail(run)) }, [
-                    ui.text(run.prompt, label),
+                !folded && !runs.length && ui.row({ ...row, onPress: action(studio.start) }, [ui.text("Start a flow", { ...label, color: "text-weak" })]),
+                ...(!folded ? runs.slice(0, 4).map(run => ui.row({ ...row, key: run.id, onPress: action(() => studio.detail(run)) }, [
+                    ui.text(run.prompt.split("\n")[0], label),
                     ui.text(run.stage, { size: 11, color: active(run) ? "text-weak" : "text-interactive", noWrap: true }),
                 ])) : []),
                 !folded && runs.length > 4 && ui.row({ ...row, onPress: action(all) }, [ui.text("All flows (" + runs.length + ")", label)]),

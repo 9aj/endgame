@@ -107,7 +107,7 @@ function agent(prompt, reviewer = false) {
   if (!reviewer && flow.author) args.push("--session", flow.author)
   const permission = { "*": "deny", read: "allow", glob: "allow", grep: "allow", edit: reviewer ? "deny" : "allow" }
   const output = run(tree, cli.program, args, {
-    input: prompt, env: { ...env, OPENCODE_CONFIG_CONTENT: JSON.stringify({ permission }) },
+    input: role?.instructions ? "Role guidance: " + role.instructions + "\n\n" + prompt : prompt, env: { ...env, OPENCODE_CONFIG_CONTENT: JSON.stringify({ permission }) },
   })
   const events = output.split(/\r?\n/).map(line => JSON.parse(line))
   const error = events.find(e => e.type === "error")
