@@ -86,6 +86,17 @@ fn main() {
     } else {
         println!("cargo:rustc-cfg=disk_builtins");
         write_disk_builtins_stub(out_path);
+        if env("CARGO_CFG_TARGET_OS").as_deref() == Some("windows") {
+            println!("cargo:rerun-if-env-changed=PATH");
+            let node = std::env::var_os("PATH").and_then(|path| {
+                std::env::split_paths(&path)
+                    .filter(|dir| cfg!(windows) && dir.is_absolute())
+                    .map(|dir| dir.join("node.exe"))
+                    .find(|exe| exe.is_file())
+            });
+            let program = node.as_deref().and_then(std::path::Path::to_str).unwrap_or("node");
+            println!("cargo:rustc-env=OPENCODE_FLOWS_NODE={program}");
+        }
     }
     embed_build_commit(manifest_path, track_git_head);
     if env("CARGO_CFG_TARGET_OS").as_deref() != Some("windows") {

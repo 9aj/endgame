@@ -1,11 +1,16 @@
 # GitHub Flows preview
 
-Quit OpenCode Dev, then run `pwsh scripts/flows.ps1` from `packages/desktop`.
-This opts the local Windows dev-fast build into Flows with `--flows`. The
-standard launch keeps the preview off. Use Node.js 22 or newer, Git with
-Git Credential Manager, a configured default OpenCode model and the matching
-`opencode-cli.exe` alongside the desktop executable. The desktop loads this
-plugin from disk. Use the Sidebar layout in Settings to see it above Projects.
+Open `target/dev-fast/opencode-desktop.exe` directly in your local Windows
+build. Flows is enabled automatically in Windows builds that load built-in
+plugins from disk. Choose the Sidebar layout in Settings to see it above Projects.
+
+Use Node.js 22 or newer, Git with Git Credential Manager, a configured default
+OpenCode model and the matching `opencode-cli.exe` beside the desktop executable.
+The desktop uses `scripts/flows.mjs` from the checkout that built it and the
+absolute path to Node found at build time, falling back to `node` on `PATH`
+if none was found. Override these paths with `--flows`, `--flows-cli` or
+`--flows-node`. To supply all three explicitly, quit OpenCode Dev and run
+`pwsh scripts/flows.ps1` from `packages/desktop`.
 
 Choose **Flows → +**, confirm the local repository, describe the change and
 enter a command that installs any needed dependencies and runs checks in a
