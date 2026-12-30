@@ -5,9 +5,7 @@
 .DESCRIPTION
   Runs `opencode-desktop` with the `dev-fast` profile (`debug = 0` on workspace crates, 64 codegen
   units, `rune` at `-O2`; note Windows MSVC still writes a PDB for std/CRT), skips optional stories
-   via `--no-default-features --features knobs`, externalizes
-  non-English locales via `OPENCODE_RUNE_BUNDLE_I18N=1` (~8 MiB less `.rdata` per relink while
-  keeping all locales available at runtime), and enables plugin hot reload (`--plugin-hot`).
+  via `--no-default-features --features knobs`, and enables plugin hot reload (`--plugin-hot`).
 
   Pass `-Sccache` (or `OPENCODE_DEV_SCCACHE=1`) when using `sccache >= 0.21` across multiple
   git worktrees: remaps the worktree root to `/w` via a Cargo `--config` TOML array (preserving
@@ -34,18 +32,10 @@ $useSccache = $Sccache -or $env:OPENCODE_DEV_SCCACHE -eq '1'
 
 $cargoArgs = @('run', '--profile', 'dev-fast', '-p', 'opencode-desktop', '--no-default-features', '--features', $features)
 
-$hadBundleI18n = Test-Path Env:OPENCODE_RUNE_BUNDLE_I18N
-$prevBundleI18n = if ($hadBundleI18n) { $env:OPENCODE_RUNE_BUNDLE_I18N } else { $null }
-$setBundleI18n = $false
 $sccacheState = $null
 
 Push-Location $root
 try {
-  if ([string]::IsNullOrEmpty($env:OPENCODE_RUNE_BUNDLE_I18N)) {
-    $env:OPENCODE_RUNE_BUNDLE_I18N = '1'
-    $setBundleI18n = $true
-  }
-
   if ($useSccache) {
     . (Join-Path $PSScriptRoot 'cargo-sccache.ps1')
     $sc = Resolve-CargoSccache -Caller 'dev-fast' -Remaps @(@{ From = $root; To = '/w' })
@@ -63,13 +53,6 @@ try {
   exit $LASTEXITCODE
 } finally {
   Pop-Location
-  if ($setBundleI18n) {
-    if ($hadBundleI18n) {
-      $env:OPENCODE_RUNE_BUNDLE_I18N = $prevBundleI18n
-    } else {
-      Remove-Item Env:OPENCODE_RUNE_BUNDLE_I18N -ErrorAction SilentlyContinue
-    }
-  }
   if ($null -ne $sccacheState) {
     Exit-CargoSccacheEnv -State $sccacheState
   }

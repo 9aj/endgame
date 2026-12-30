@@ -21,13 +21,6 @@ const KEY: &str = "app-menu";
 /// The menu's width (`.desktop-app-menu`).
 const W: f32 = 160.0;
 
-/// Help › Share feedback and Report a bug (`packages/app/src/shell/commands/desktop-menu.ts`,
-/// pointing at `anomalyco/opencode`'s `feature-request.yml` and `bug-report.yml` templates).
-pub(crate) const FEEDBACK_URL: &str =
-    "https://github.com/anomalyco/opencode/issues/new?template=feature-request.yml";
-pub(crate) const BUG_URL: &str =
-    "https://github.com/anomalyco/opencode/issues/new?template=bug-report.yml";
-
 /// What an item does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Act {
@@ -59,8 +52,6 @@ pub(crate) enum Act {
     ExportLogs,
     /// macOS's App › Install CLI…, linking the bundled `opencode-cli` onto `PATH`.
     InstallCli,
-    /// Check for Updates…, which macOS keeps in its app menu (`updater`'s menubar item).
-    CheckForUpdates,
     Open(&'static str),
 }
 
@@ -141,13 +132,8 @@ const MENUS: [(&str, opencode_i18n::Key, &[Row]); 6] = [
         it(opencode_i18n::key!("desktop.menu.closeWindow"), Act::CloseWindow, Keys::None),
     ]),
     ("Help", opencode_i18n::key!("desktop.menu.help"), &[
-        it(opencode_i18n::key!("desktop.menu.documentation"), Act::Open("https://opencode.ai/docs"), Keys::None),
-        it(opencode_i18n::key!("desktop.menu.supportForum"), Act::Open("https://discord.com/invite/opencode"), Keys::None),
+        it(opencode_i18n::key!("desktop.menu.documentation"), Act::Open("https://github.com/9aj/endgame/blob/master/packages/desktop/README.md"), Keys::None),
         it(opencode_i18n::key!("desktop.menu.exportLogs"), Act::ExportLogs, Keys::None),
-        it(opencode_i18n::key!("plugin.updater.menu.check"), Act::CheckForUpdates, Keys::None),
-        None,
-        it(opencode_i18n::key!("desktop.menu.shareFeedback"), Act::Open(FEEDBACK_URL), Keys::None),
-        it(opencode_i18n::key!("desktop.menu.reportBug"), Act::Open(BUG_URL), Keys::None),
     ]),
 ];
 
@@ -364,7 +350,6 @@ fn act_slug(act: Act) -> &'static str {
         Act::Maximize => "maximize",
         Act::ExportLogs => "export-logs",
         Act::InstallCli => "install-cli",
-        Act::CheckForUpdates => "check-for-updates",
         Act::Open(_) => "open",
     }
 }
@@ -424,8 +409,6 @@ fn enabled(s: &App, act: Act) -> bool {
         Act::ToggleTerminal => s.active_session_id().is_some(),
         Act::ToggleSidebar => s.shows_sidebar(),
         Act::CloseTab => !close_tab_blocked_by_modal(s),
-        // Off where no updater runs, as the app menu's item is (`main.ts:123`).
-        Act::CheckForUpdates => crate::updater::shared_enabled(),
         _ => true,
     }
 }
@@ -491,12 +474,6 @@ pub(crate) fn run(s: &mut App, act: Act, tx: &mut Tx) {
         Act::Maximize => tx.toggle_maximized(),
         Act::ExportLogs => s.export_logs(),
         Act::InstallCli => s.install_cli(),
-        // Its words never change, so it only ever checks: a ready update answers with Update
-        // Ready (Restart Now / Later), never a restart the label didn't promise.
-        Act::CheckForUpdates => {
-            crate::updater::check_with_dialog(s);
-            tx.animated();
-        }
         Act::Open(url) => {
             crate::open_in::open_external(tx, url);
         }

@@ -586,7 +586,7 @@
   "rune.settings.extensions.remoteGuiPlugins.description": "Let this server's plugins show their UI on the web and other devices.",
   "rune.settings.extensions.remoteGuiPlugins.overridden": "OPENCODE_FLAGS or a project's config sets Allow remote plugins, so this setting has no effect.",
   "rune.settings.extensions.remoteGuiPlugins.title": "Allow remote plugins",
-  "rune.settings.general.description": "Language, app behavior, and updates",
+  "rune.settings.general.description": "Spellcheck, background service, and system tray",
   "rune.settings.general.row.closeToTray.description": "Hide the last window to the tray instead of quitting. Click the tray icon to reopen, or right-click to quit.",
   "rune.settings.general.row.closeToTray.title": "Close to system tray",
   "rune.settings.general.row.terminalMarks.description": "Starts {{shell}} with a script that marks each command, how it ended and the folder it ran in, so you can jump between them. Your profile isn't changed.",
