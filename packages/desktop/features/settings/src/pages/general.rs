@@ -1,4 +1,4 @@
-//! Settings › General: display language, spellcheck, app lifecycle (background service, Windows
+//! Settings › General: spellcheck, app lifecycle (background service, Windows
 //! tray), and plugin-contributed app sections (`Updates`).
 
 use opencode_i18n::{key, t};
@@ -10,28 +10,12 @@ use rune::{El, Tx, col, row, text};
 use super::{header_with, page_with};
 use crate::host::SettingsHost;
 use crate::list;
-use crate::preferences::{self, ChoiceCurrent, ChoiceWrite, PreferenceKey, PreferencePage, PreferenceRow, RowDescription};
+use crate::preferences::{self, PreferenceKey, PreferencePage, PreferenceRow};
 
 const APP: opencode_i18n::Key = key!("rune.settings.general.section.app");
 
-fn current_locale(_: &dyn SettingsHost) -> &str {
-    opencode_i18n::locale().id()
-}
-
 /// Static preference descriptors hosted on Settings › General.
 pub(crate) const PREFERENCES: &[PreferenceRow] = &[
-    PreferenceRow::select(
-        PreferencePage::General,
-        PreferenceKey::new("settings-language", "settings-language-select"),
-        key!("settings.general.row.language.title"),
-        RowDescription::Static(key!("settings.general.row.language.description")),
-        |_| opencode_i18n::locales().iter().map(|l| (l.id().to_owned(), l.label().to_owned())).collect(),
-        ChoiceCurrent::Borrowed(current_locale),
-        ChoiceWrite::Host(|s, id, _| s.set_language(id)),
-    )
-    .section(APP)
-    .keywords("locale translation")
-    .omit_search_description(),
     PreferenceRow::switch(
         PreferencePage::General,
         PreferenceKey::new("settings-spellcheck", "spellcheck-switch"),
