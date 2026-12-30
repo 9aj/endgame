@@ -25,7 +25,6 @@ pub mod prototypes;
 #[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
 pub mod timeline;
 #[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-pub mod usage;
 
 #[cfg(target_arch = "wasm32")]
 pub mod demo {

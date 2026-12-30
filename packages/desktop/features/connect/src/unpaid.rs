@@ -1,7 +1,7 @@
 //! Unpaid free-model picker (`packages/app/src/providers/models/unpaid.tsx`, `#64927`).
 //!
 //! Shown instead of the full model dialog when the user has no paid provider connected: lists
-//! available free models (if any) above a card grid of popular providers (OpenCode, OpenAI,
+//! available free models (if any) above a card grid of popular providers (OpenAI,
 //! Anthropic, Google, GitHub Copilot) and a link to view all providers in the Connect dialog.
 
 use opencode_i18n::t;
@@ -22,10 +22,7 @@ use crate::{ConnectHost, Modal, ModalEvent};
 /// Header title (`dialog.tsx` / `unpaid.tsx:87`): `15px`, `530`, `-0.13px`.
 const TITLE: TextStyle = TextStyle::new(15.0, 530.0).lh(16.0).tracking(-0.13);
 
-/// Featured provider order (`unpaid.tsx:19`): OpenCode, then top providers. Go connects through
-/// the OpenCode connection, so it is not featured (`#65466`).
-const FEATURED: [(&str, &str); 5] = [
-    ("opencode", "OpenCode"),
+const FEATURED: [(&str, &str); 4] = [
     ("openai", "OpenAI"),
     ("anthropic", "Anthropic"),
     ("google", "Google"),
@@ -82,22 +79,10 @@ fn featured_providers(host: &dyn ConnectHost) -> Vec<(String, String)> {
     for (id, fallback) in FEATURED {
         let name = match listed {
             Some(list) => match list.iter().find(|i| i.id == id) {
-                Some(i) => {
-                    if id == "opencode" {
-                        t!("provider.connect.opencode.name").to_owned()
-                    } else {
-                        i.name.clone()
-                    }
-                }
+                Some(i) => i.name.clone(),
                 None => continue,
             },
-            None => {
-                if id == "opencode" {
-                    t!("provider.connect.opencode.name").to_owned()
-                } else {
-                    fallback.to_owned()
-                }
-            }
+            None => fallback.to_owned(),
         };
         out.push((id.to_owned(), name));
     }
@@ -393,16 +378,12 @@ fn dialog_inner(s: &dyn ConnectHost, p: &Pal, win: [f32; 2], hooks: &DialogHooks
     let card_index_base = models.len();
     let provider_card = |idx: usize, id: String, name: String| -> El {
         let is_active = active == Some(card_index_base + idx);
-        let note = (id == "opencode").then(|| t!("dialog.provider.opencode.note"));
         let pick_id = id.clone();
-        let mut label_col = col()
+        let label_col = col()
             .grow(1.0)
             .shrink()
             .min_w(0.0)
             .child(text(name.clone()).font(BODY_MED).color(p.text).truncate());
-        if let Some(tagline) = note {
-            label_col = label_col.child(text(tagline).font(BODY).color(p.muted).truncate());
-        }
         let card = (hooks.provider_card)(
             row()
                 .key(format!("unpaid-provider-{id}"))

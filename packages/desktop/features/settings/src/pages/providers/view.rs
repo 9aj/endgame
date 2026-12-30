@@ -59,7 +59,6 @@ fn step_machine(accounts: &mut Accounts, event: Event) -> Effects<Effect> { spli
 
 fn note(id: &str) -> Option<&'static str> {
     Some(match id {
-        "opencode-go" => t!("dialog.provider.opencodeGo.tagline"),
         "anthropic" => t!("dialog.provider.anthropic.note"),
         "claude-agent" => t!("dialog.provider.claudeAgent.note"),
         "openai" => t!("dialog.provider.openai.note"),
@@ -220,10 +219,7 @@ fn collect_provider_lists<'a>(
     let popular_order = popular_ids();
     let mut popular: Vec<(usize, String, String)> = integrations.iter()
         .filter(|i| popular_order.contains(&i.id.as_str()))
-        // OpenCode Go connects through OpenCode, so it is listed only for someone who has saved a Go
-        // key (`providers.tsx` `popular`, opencode#65740).
-        .filter(|i| i.id != "opencode-go" || i.connections.iter().any(|c| c.credential))
-        .filter(|i| if i.id == "opencode" { i.connections.iter().find(|c| c.credential).is_none_or(|c| c.method != "oauth") } else { !ids.contains(&i.id.as_str()) })
+        .filter(|i| !ids.contains(&i.id.as_str()))
         .enumerate().map(|(seq, i)| (seq, i.id.clone(), i.name.clone())).collect();
     popular.sort_unstable_by_key(|(seq, id, _)| (popular_order.iter().position(|p| p == id), *seq));
     // Claude Agent connects from Anthropic's row while both are still to connect (`providers.tsx`
@@ -282,7 +278,6 @@ trait ProvidersOps {
     fn wire_console_item(&self, el: El, pid: String) -> El;
     fn wire_disconnect(&self, btn: Button, id: String, name: String) -> Button;
     fn wire_connect(&self, btn: Button, id: String) -> Button;
-    fn go_usage(&self, p: &Pal) -> Option<El>;
     fn wire_rename(&self, input: rune_kit::TextInput) -> rune_kit::TextInput;
     fn menu_open(&self, anchor: &str) -> bool;
     fn wire_accounts_menu(&self, trigger: El, args: AccountsMenuArgs) -> El;
@@ -310,9 +305,6 @@ impl<H: SettingsHost + PopupHost + 'static> ProvidersOps for H {
     }
     fn wire_connect(&self, btn: Button, id: String) -> Button {
         btn.on_press(move |s: &mut H, tx: &mut Tx| open_connect_from_settings(s, Some(&id), tx))
-    }
-    fn go_usage(&self, p: &Pal) -> Option<El> {
-        crate::pages::go_usage::trigger(self, p)
     }
     fn wire_rename(&self, input: rune_kit::TextInput) -> rune_kit::TextInput {
         input
@@ -363,7 +355,6 @@ impl<H: 'static> ProvidersOps for WasmProvidersOps<'_, H> {
     fn wire_console_item(&self, el: El, pid: String) -> El { el.on_press(move |s: &mut H, tx: &mut Tx| split_bridge::with_settings_host_mut(s, |h| open_for_provider(h, &pid, tx))) }
     fn wire_disconnect(&self, btn: Button, id: String, name: String) -> Button { btn.on_press(move |s: &mut H, tx: &mut Tx| split_bridge::with_settings_host_mut(s, |h| ask_disconnect_provider(h, &id, &name, tx))) }
     fn wire_connect(&self, btn: Button, id: String) -> Button { btn.on_press(move |s: &mut H, tx: &mut Tx| split_bridge::with_settings_host_mut(s, |h| open_connect_from_settings(h, Some(&id), tx))) }
-    fn go_usage(&self, p: &Pal) -> Option<El> { split_bridge::go_usage_trigger(self.host, p) }
     fn wire_rename(&self, input: rune_kit::TextInput) -> rune_kit::TextInput {
         input
             .on_edit_opt(|s: &mut H| split_bridge::rename_field_mut(s))
@@ -530,7 +521,7 @@ fn sign_in_button(ops: &dyn ProvidersOps, p: &Pal, id: &str, status: &Connection
 }
 
 #[inline(never)]
-fn connected_row_frame(p: &Pal, pi: &ProviderRow, integration: Option<&Integration>, go_usage: Option<El>, trailing: Option<El>, env_hint: bool) -> El {
+fn connected_row_frame(p: &Pal, pi: &ProviderRow, integration: Option<&Integration>, trailing: Option<El>, env_hint: bool) -> El {
     let lead = row().grow(1.0).shrink().min_w(0.0).gap(8.0).center_y()
         .child(widgets::provider_mark(&pi.id, if p.dark { Color::WHITE } else { Color::BLACK }))
         .child(
@@ -543,7 +534,7 @@ fn connected_row_frame(p: &Pal, pi: &ProviderRow, integration: Option<&Integrati
             .key("settings-provider-env-hint").font(NAME_REGULAR).color(p.muted).pr(12.0).group_opacity(0.0, 1.0)
     }));
     with_prefixed_key("settings-provider-", &pi.id, |k| row().key(k)).w_full().min_h(48.0).py(10.0).gap(16.0).center_y()
-        .hover_group_focus().child(lead).children(go_usage).children(trailing)
+        .hover_group_focus().child(lead).children(trailing)
 }
 
 #[inline(never)]
@@ -562,8 +553,7 @@ fn connected_row(s: &dyn SettingsHost, ops: &dyn ProvidersOps, p: &Pal, pi: &Pro
     } else {
         None
     };
-    let go_usage = (pi.id == "opencode-go").then(|| ops.go_usage(p)).flatten();
-    connected_row_frame(p, pi, integration, go_usage, trailing, env_connected)
+    connected_row_frame(p, pi, integration, trailing, env_connected)
 }
 
 #[inline(never)]
