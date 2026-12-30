@@ -2,7 +2,10 @@
 
 Open `target/dev-fast/opencode-desktop.exe` directly in your local Windows
 build. Flows is enabled automatically in Windows builds that load built-in
-plugins from disk. Choose the Sidebar layout in Settings to see it above Projects.
+plugins from disk. Choose the Sidebar layout in Settings to see it below Automations.
+
+Open **Flows** to see running flows first, followed by runs that need attention
+and completed runs. Select a run to see its full execution plan and activity.
 
 Use Node.js 22 or newer, Git with Git Credential Manager, a configured default
 OpenCode model and the matching `opencode-cli.exe` beside the desktop executable.
@@ -12,12 +15,12 @@ if none was found. Override these paths with `--flows`, `--flows-cli` or
 `--flows-node`. To supply all three explicitly, quit OpenCode Dev and run
 `pwsh scripts/flows.ps1` from `packages/desktop`.
 
-Use the gear beside **Flows** to select the agent and model for each role.
+Use **Flows → Agents** to select the agent and model for each role.
 Choose **Default agent** and **Default model** to follow the CLI settings.
 For a project-specific agent or model missing from the list, enter its ID.
 The choices apply to new flows on this desktop. Each run keeps its own copy.
 
-Open **Flows → +**. Use **+ Step** to add a step and **Edit** to rename,
+Open **Flows → New flow**. Use **+ Step** to add a step and **Edit** to rename,
 reorder, remove or configure it. Save an agent workflow for reuse in another
 flow or **Save template** for the full sequence. Loading a template keeps the
 current project and task. Presets live on this desktop.

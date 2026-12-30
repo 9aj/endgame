@@ -668,7 +668,7 @@ fn visit_plugin_tree_sessions(s: &App, filter: Option<&str>, mut visit: impl FnM
     let (settings_open, sidebar_visible, narrow) = (settings_open_untracked(s), sidebar_slots_visible(s), narrow_untracked(s));
     let more_view = narrow.then(|| rune::Tracked::untracked(&s.layout).narrow.more.drawn_view()).flatten();
     let route = rune::Tracked::untracked(&s.route);
-    let (on_home, on_draft, popup_open) = (matches!(route, Route::Home), matches!(route, Route::Draft(_)), rune::Tracked::untracked(&s.popup).is_open());
+    let (on_draft, popup_open) = (matches!(route, Route::Draft(_)), rune::Tracked::untracked(&s.popup).is_open());
     let active_sid = s.active_session_id();
     let shown_sid = active_sid.and_then(|id| s.displayed_session(id));
     let panel_sid = active_sid.map(|id| s.panel_root(id));
@@ -709,7 +709,7 @@ fn visit_plugin_tree_sessions(s: &App, filter: Option<&str>, mut visit: impl FnM
             } else if surface.starts_with("slot:composer.") {
                 !settings_open && (active_sid.is_some() || on_draft)
             } else if surface.starts_with("slot:home.main:") {
-                !settings_open && on_home
+                !settings_open && route.shows_main_slot(&p.half.id)
             } else if surface.starts_with("slot:new-session.composer.after:") {
                 !settings_open && on_draft
             } else if surface.starts_with("slot:session.message.menu:") {

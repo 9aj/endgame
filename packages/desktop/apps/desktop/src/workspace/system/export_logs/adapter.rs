@@ -238,6 +238,7 @@ mod imp {
                     Route::Home => "home",
                     Route::Draft(_) => "draft",
                     Route::Session { .. } => "session",
+                    Route::Flows => "flows",
                     Route::Automations => "automations",
                 }
             };

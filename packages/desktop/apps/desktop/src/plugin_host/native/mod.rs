@@ -224,7 +224,6 @@ fn visit_visible_diff_sessions(s: &App, mut visit: impl FnMut(&str) -> bool) -> 
         .then(|| rune::Tracked::untracked(&s.layout).narrow.more.drawn_view())
         .flatten();
     let route = rune::Tracked::untracked(&s.route);
-    let on_home = matches!(route, crate::Route::Home);
     let on_draft = matches!(route, crate::Route::Draft(_));
     let popup_open = s.popup.is_open();
     let active_sid = s.active_session_id();
@@ -298,7 +297,7 @@ fn visit_visible_diff_sessions(s: &App, mut visit: impl FnMut(&str) -> bool) -> 
             } else if surface.starts_with("slot:sidebar.") {
                 !settings_open
             } else if surface.starts_with("slot:home.main:") {
-                !settings_open && on_home
+                !settings_open && route.shows_main_slot(&p.half.id)
             } else if surface.starts_with("slot:new-session.composer.after:") {
                 !settings_open && on_draft
             } else if surface.starts_with("slot:session.message.menu:") {

@@ -250,6 +250,7 @@ thread_local! {
 enum RouteDetail {
     Settings(Option<Stamp>),
     Automations,
+    Flows,
     Home(Option<Stamp>, Stamp, Stamp, Stamp, u64),
     Draft(bool, Stamp, Stamp, u64),
     Session(bool, (u64, u64), Stamp, u64),
@@ -264,6 +265,7 @@ fn route_stamp(app: &App) -> RouteStamp {
         RouteDetail::Settings(slots.try_tracked(&crate::settings::SETTINGS_PAGES).map(Stamp::of))
     } else {
         match &*app.route {
+            crate::Route::Flows => RouteDetail::Flows,
             crate::Route::Automations => RouteDetail::Automations,
             crate::Route::Home => RouteDetail::Home(slots.try_tracked(&crate::projects::HOME_STATE).map(Stamp::of), Stamp::of(&app.projects), Stamp::of(&app.project_state.used), Stamp(slots.cell_id(&crate::new_worktree::NEW_WORKTREE), slots.version(&crate::new_worktree::NEW_WORKTREE)), opencode_kit::model::project_sandboxes_version()),
             crate::Route::Draft(_) => RouteDetail::Draft(app.live(), Stamp::of(&app.tabs), Stamp::of(&app.default_dir), crate::servers::runtime::version()),

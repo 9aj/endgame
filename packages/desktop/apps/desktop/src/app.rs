@@ -261,15 +261,19 @@ impl App {
 
     /// Drop the opening session and let the shell resolve the next tab.
     pub(crate) fn go_home(&mut self, tx: &mut Tx) {
+        self.open_landing(Route::Home, tx);
+    }
+
+    pub(crate) fn open_landing(&mut self, route: Route, tx: &mut Tx) {
         start_location::cancel_pending_new_session(self);
         self.clear_header_launch();
-        let arrived = self.route != Route::Home;
+        let arrived = !matches!(*self.route, Route::Home | Route::Flows);
         if arrived {
             *self.gestures.home_return_tab = self.current_tab();
         }
         self.close_settings();
         *self.opening = None;
-        *self.route = Route::Home;
+        *self.route = route;
         tx.settle();
     }
 
@@ -481,7 +485,7 @@ impl App {
                 let on_sidecar = match &*self.route {
                     Route::Session { server, .. } => server.is_sidecar(),
                     Route::Draft(id) => self.tabs.iter().any(|t| t.is_draft() && t.id == *id && t.server.is_sidecar()),
-                    Route::Home | Route::Automations => false,
+                    Route::Home | Route::Automations | Route::Flows => false,
                 };
                 if on_sidecar {
                     *self.route = Route::Home;
@@ -763,7 +767,7 @@ impl App {
             match &*self.route {
                 Route::Session { id, .. } => self.session(id).map(|s| start_location::Here::Page(self.session_draft_dir(s))),
                 Route::Draft(_) => Some(start_location::Here::Page(self.draft_dir().to_owned())),
-                Route::Home | Route::Automations => None,
+                Route::Home | Route::Automations | Route::Flows => None,
             }
         };
         let here = here

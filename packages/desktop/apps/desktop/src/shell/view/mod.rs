@@ -48,6 +48,7 @@ mod window_slots;
 
 pub(crate) use chrome::*;
 pub(crate) use palette_sync::{WindowPalette, sync_window_palette};
+pub(crate) use regions::flows_region;
 use regions::{
     active_main_tab_key, automations_region, draft_region, home_region, pin_to_main,
     project_servers_stamp, server_cover_frame, settings_region, shell_region_stamp, sidebar_region,
@@ -467,7 +468,7 @@ fn shell(s: &App, p: &Pal, cx: &mut Cx<App>, zoom: f32) -> El {
     let win_w = if side_mounted { measured_w } else { 0.0 };
     let home_needs_panel = s.home_shown();
     let need_panel_sz = home_needs_panel
-        || (!s.settings_open() && matches!(*s.route, Route::Draft(_) | Route::Automations))
+        || (!s.settings_open() && matches!(*s.route, Route::Draft(_) | Route::Automations | Route::Flows))
         || s.composer_ext.attach.drop.present();
     let panel_sz = if need_panel_sz {
         cx.layout_size("panel").map_or((0.0, 0.0), |[w, h]| (w, h))
@@ -577,6 +578,7 @@ fn shell(s: &App, p: &Pal, cx: &mut Cx<App>, zoom: f32) -> El {
                         .unwrap_or([0.0, 0.0]),
                 ),
                 Route::Home => home::connection(s, p),
+                Route::Flows => flows_region(s, p),
                 Route::Automations => automations_region(s, p, [panel_sz.0, panel_sz.1]),
                 Route::Session { id, .. } => session_page(s, p, id),
                 Route::Draft(_) => draft_region(s, p, panel_sz),

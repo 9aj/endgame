@@ -5,6 +5,20 @@
 use opencode_kit::servers::ServerKey;
 
 impl crate::App {
+    pub(crate) fn toggle_flows(&mut self, tx: &mut rune::Tx) {
+        if *self.route == Route::Flows && !self.settings_open() {
+            if let Some(uid) = self.gestures.home_return_tab.take()
+                && self.tabs.iter().any(|tab| tab.uid() == uid && self.tab_visible(tab))
+            {
+                self.select_tab(&uid, tx);
+            } else {
+                self.open_home(tx);
+            }
+            return;
+        }
+        self.open_landing(Route::Flows, tx);
+    }
+
     /// Keeps Home open when a returning window explicitly saved an empty tab list (`tabs: []`),
     /// distinguishing it from a brand-new window (`tabs` absent) or an explicit `--directory`.
     pub(crate) fn keep_restored_empty_home(&mut self) {
@@ -65,6 +79,8 @@ pub enum Route {
     Home,
     /// Automations screen (`/automations`, opencode#66393).
     Automations,
+    /// Local workflow runs and their progress.
+    Flows,
     /// Session `id` on `server`. The window works against `server` while it shows it
     /// (`servers::runtime`'s checkout).
     Session { server: ServerKey, id: String },
@@ -73,6 +89,11 @@ pub enum Route {
 }
 
 impl Route {
+    /// The built-in Flows plugin owns a separate landing page using the Home slot contract.
+    pub(crate) fn shows_main_slot(&self, plugin: &str) -> bool {
+        if plugin == "flows" { *self == Self::Flows } else { *self == Self::Home }
+    }
+
     /// Session `id` on the server the window is working against now (the checkout), the server
     /// every session id this turn reads or hears comes from.
     pub fn here(id: String) -> Route {
@@ -92,7 +113,7 @@ impl Route {
     pub fn server(&self) -> Option<&ServerKey> {
         match self {
             Route::Session { server, .. } => Some(server),
-            Route::Home | Route::Automations | Route::Draft(_) => None,
+            Route::Home | Route::Automations | Route::Flows | Route::Draft(_) => None,
         }
     }
 }

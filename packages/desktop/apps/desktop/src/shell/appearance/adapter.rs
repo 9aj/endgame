@@ -304,7 +304,7 @@ impl AppearanceHost for App {
                 .map(|t| t.directory.as_str())
                 .filter(|d| !d.is_empty())
                 .or(fallback),
-            Route::Home | Route::Automations => fallback,
+            Route::Home | Route::Automations | Route::Flows => fallback,
         };
         dir.filter(|d| !d.is_empty())
     }
