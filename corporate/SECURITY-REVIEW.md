@@ -2,11 +2,25 @@
 
 **Decision — do not approve production use.** The launcher reduces the amount of code handling employee input. The following review does not establish zero logging, zero unauthorized network traffic or supply-chain integrity.
 
-## Scope and evidence
+## Remediation and signed-out observations
+
+[PR 29](https://github.com/9aj/endgame/pull/29) and [PR 31](https://github.com/9aj/endgame/pull/31) updated the affected packages. GitHub returned zero open Dependabot alerts after both merges. Repeating the same OSV comparison on 1,257 npm and 644 crates.io versions returned zero matches. The original counts below describe the pre-remediation baseline. This scan does not cover the internals of the official executables.
+
+On Windows, the observer sampled the IPv4 and IPv6 TCP owner tables for the launcher and immediate agent processes. A loopback control verified the observer detected a known connection. Runs used isolated profiles, no credentials and no prompts.
+
+| Scenario | Observation |
+|---|---|
+| Original Codex and Claude preflight | No remote TCP endpoint sampled. Claude preflight runs only the version command. |
+| Separate Claude auth status without proxy | Three repeat runs showed the Claude process connecting to 160.79.104.10 on TCP port 443. The address resolved for several Anthropic names. Request contents and purpose were not determined. |
+| Managed proxy pointing to a loopback listener that rejects CONNECT | One Codex preflight and three signed-out Claude status checks showed no remote TCP endpoint across 1,431 samples. The listener received no connections. This does not exercise forwarding or prove that all requests respect the proxy. |
+
+Sampling can miss short connections, DNS, UDP and other processes. These observations cannot determine encrypted headers or payloads. The launcher now requires administrator-supplied proxy configuration. Keep the firewall and signed-in release gates in the [deployment guide](README.md#network-and-retention-gates). The unmodified host remains outside the corporate deployment.
+
+## Original scope and evidence
 
 The Endgame lockfiles reviewed on 30 December 2026 cover 1,339 npm and 647 crates.io name/version pairs across three Bun, two npm and nine Cargo lockfiles. Counts include development, test, release and platform-specific packages. Local workspace packages, Nix inputs, vendor binaries and non-registry components require separate review.
 
-Local comparison with the [OSV npm](https://osv-vulnerabilities.storage.googleapis.com/npm/all.zip) and [crates.io](https://osv-vulnerabilities.storage.googleapis.com/crates.io/all.zip) databases matched explicit versions or affected SemVer ranges from active records. There were 163 package/advisory matches on 41 package versions, including 19 versions in the root Bun lockfile. Aliases can count twice. These findings require reachability and fix verification before deploying the regular app. For example, review [HTTP path handling](https://osv.dev/vulnerability/GHSA-jpvv-r467-5p4w) and [AI provider resource consumption](https://osv.dev/vulnerability/GHSA-866g-f22w-33x8). No dependency upgrades are included.
+Local comparison with the [OSV npm](https://osv-vulnerabilities.storage.googleapis.com/npm/all.zip) and [crates.io](https://osv-vulnerabilities.storage.googleapis.com/crates.io/all.zip) databases matched explicit versions or affected SemVer ranges from active records. There were 163 package/advisory matches on 41 package versions, including 19 versions in the root Bun lockfile. Aliases can count twice. These findings require reachability and fix verification before deploying the regular app. For example, review [HTTP path handling](https://osv.dev/vulnerability/GHSA-jpvv-r467-5p4w) and [AI provider resource consumption](https://osv.dev/vulnerability/GHSA-866g-f22w-33x8). These results predate the dependency upgrades.
 
 ## Prompt exposure
 

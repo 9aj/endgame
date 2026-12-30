@@ -1,4 +1,5 @@
 {
+  "proxy": "REPLACE_WITH_MANAGED_PROXY_URL",
   "codex": {
     "path": "C:\\Program Files\\Endgame\\codex.exe",
     "sha256": "REPLACE_WITH_APPROVED_SHA256"
