@@ -12,6 +12,11 @@ if none was found. Override these paths with `--flows`, `--flows-cli` or
 `--flows-node`. To supply all three explicitly, quit OpenCode Dev and run
 `pwsh scripts/flows.ps1` from `packages/desktop`.
 
+Use the gear beside **Flows** to select the agent and model for each role.
+Choose **Default agent** and **Default model** to follow the CLI settings.
+For a project-specific agent or model missing from the list, enter its ID.
+The choices apply to new flows on this desktop. Each run keeps its own copy.
+
 Choose **Flows → +**, confirm the local repository, describe the change and
 enter a command that installs any needed dependencies and runs checks in a
 fresh worktree. Review the confirmation before starting. Use a trusted
@@ -24,9 +29,8 @@ Keep secrets out of prompts, test output, source and commit messages.
 The Windows worker starts at the GitHub default branch. Each of up to three
 rounds resumes the implementer, runs checks, pushes a tested commit and asks
 a fresh read-only reviewer to evaluate the full diff. Failed checks consume a
-round and return their output to the implementer before publication. Both
-roles use the CLI default model. A clean review leaves the PR open for human
-review and merge on GitHub. Branch rules, CI and team approvals still apply.
+round and return their output to the implementer before publication. A clean
+review leaves the PR open for human review and merge on GitHub. Branch rules, CI and team approvals still apply.
 The GitHub adapter owns checkout, publication and discussion. GitLab is not
 implemented.
 

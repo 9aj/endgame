@@ -50,6 +50,85 @@ module.exports = plugin.defineWindow((ctx) => {
         if (!stopped) task.delay(runs.some(active) ? 4 : 30, poll)
     }
 
+    const roles = ["Implementer", "Reviewer"]
+
+    async function preferences() {
+        const data = await App.ReadDataFileAsync("agents")
+        return data ? JSON.parse(data) : {}
+    }
+
+    function describe(choice) {
+        return (choice?.agent || "Default agent") + " · " + (choice?.model || "Default model")
+    }
+
+    function summary(agents) {
+        return roles.map(role => role + "  " + describe(agents?.[role])).join("\n")
+    }
+
+    async function configure() {
+        const agents = await preferences()
+        const role = await Dialog.SelectAsync({
+            title: "Flow agents",
+            body: "Defaults for new flows on this desktop. Each review starts in a fresh session.",
+            options: roles.map(value => ({ value, label: value, description: describe(agents[value]) })),
+        })
+        if (!role) return
+        const current = agents[role] || {}
+        const agent = await chooseAgent(role, current)
+        if (agent == null) return
+        const model = await chooseModel(role, current)
+        if (model == null) return
+        agents[role] = { agent, model }
+        const result = await App.WriteDataFileAsync("agents", JSON.stringify(agents))
+        if (!result.ok) return Toast.Error("Cannot save agents", result.error)
+        Toast.Success(role + " saved", describe(agents[role]))
+    }
+
+    async function chooseAgent(role, current) {
+        const server = ctx.GetService("Server")
+        const options = [{ value: "auto", label: "Default agent" }]
+        if (server.IsLocal()) {
+            const response = await server.RequestAsync("GET", "/api/agent", null, { directory, timeout: 5 })
+            const list = response.json?.data || response.json
+            if (response.ok && Array.isArray(list)) {
+                for (const item of list) {
+                    if (!item.hidden && item.mode !== "subagent") {
+                        options.push({ value: "id:" + item.id, label: item.name, description: item.id })
+                    }
+                }
+            }
+        }
+        options.push({ value: "custom", label: "Enter agent ID…" })
+        const pick = await Dialog.SelectAsync({
+            title: role + " agent", placeholder: "Search agents", options, value: current.agent ? "id:" + current.agent : "auto",
+            body: role === "Reviewer" ? "Review sessions have read-only tool permissions." : "Choose an agent that can edit files.",
+        })
+        if (!pick) return null
+        if (pick === "auto") return ""
+        if (pick !== "custom") return pick.slice(3)
+        const id = await Dialog.PromptAsync({ title: "Agent ID", initial: current.agent || "" })
+        if (!id || !id.trim()) return null
+        if (id.trim().startsWith("-")) throw Error("Invalid agent ID")
+        return id.trim()
+    }
+
+    async function chooseModel(role, current) {
+        const models = ctx.GetService("Models").List().map(item => ({
+            value: item.providerId + "/" + item.modelId, label: item.name, description: item.providerName || item.providerId,
+        }))
+        const model = await Dialog.SelectAsync({
+            title: role + " model", placeholder: "Search models", value: current.model || "auto",
+            options: [{ value: "auto", label: "Default model" }, ...models, { value: "custom", label: "Enter provider/model…" }],
+        })
+        if (!model) return null
+        if (model === "auto") return ""
+        if (model !== "custom") return model
+        const ref = await Dialog.PromptAsync({ title: "Provider/model", initial: current.model || "" })
+        if (!ref || !ref.trim()) return null
+        if (!/^[^\s/-][^\s/]*\/\S+$/.test(ref.trim())) throw Error("Use provider/model")
+        return ref.trim()
+    }
+
     async function start() {
         const folder = await Dialog.PromptAsync({ title: "GitHub project", initial: directory,
             body: "Local checkout with a GitHub origin. The flow starts from its remote default branch.", confirmLabel: "Continue" })
@@ -62,10 +141,11 @@ module.exports = plugin.defineWindow((ctx) => {
         if (!test || !test.trim()) return
         const cli = App.Arg("flows-cli") ? { program: App.Arg("flows-cli"), args: [] } : App.CliCommand()
         if (!cli) return Toast.Error("OpenCode CLI unavailable")
+        const agents = await preferences()
         if (!await Dialog.ConfirmAsync({ title: "Start GitHub flow?", confirmLabel: "Start flow",
-            body: directory + "\n" + prompt + "\n\nRun " + test + " on generated code as your user. Push changes, use the request as the PR title and post automated comments as you. Up to three rounds with the default model. You decide whether to merge." })) return
+            body: directory + "\n" + prompt + "\n\n" + summary(agents) + "\n\nRun " + test + " on generated code as your user. Push changes, use the request as the PR title and post automated comments as you. Up to three rounds. You decide whether to merge." })) return
         const id = System.RandomId()
-        const run = { id, directory, prompt: prompt.trim(), test, cli, stage: "Starting", started: System.Now(), history: [], reviewers: [] }
+        const run = { id, directory, prompt: prompt.trim(), test, cli, agents, stage: "Starting", started: System.Now(), history: [], reviewers: [] }
         const result = await App.WriteDataFileAsync(path(id), JSON.stringify(run))
         if (!result.ok) return Toast.Error("Cannot save flow", result.error)
         const child = Process.Spawn({ program: App.Arg("flows-node") || "node", args: [worker, "--state", App.PluginDataDir() + "/" + path(id)], detached: true })
@@ -84,7 +164,7 @@ module.exports = plugin.defineWindow((ctx) => {
         if (active(run)) options.push({ value: "stop", label: "Stop after current command" })
         for (const item of run.history) options.push({ value: String(options.length), label: item.stage, description: item.detail })
         if (!options.length) return Toast.Info(run.stage, run.prompt)
-        const pick = await Dialog.SelectAsync({ title: run.stage, body: run.prompt, options })
+        const pick = await Dialog.SelectAsync({ title: run.stage, body: run.prompt + "\n\n" + summary(run.agents), options })
         if (pick === "pr" && run.url.startsWith("https://github.com/")) System.OpenExternal(run.url)
         if (pick === "tree") System.OpenPath(run.tree)
         if (pick === "stop") {
@@ -124,7 +204,8 @@ module.exports = plugin.defineWindow((ctx) => {
                     ui.row({ ...row, w: 0, grow: 1, onPress: () => { folded = !folded; changed.Fire() } }, [
                         ui.text(folded ? "›  Flows" : "⌄  Flows", { ...label, weight: "medium" }),
                     ]),
-                    ui.row({ ...row, w: 30, onPress: action(start) }, [ui.text("+", { size: 17, color: "text-chrome" })]),
+                    ui.row({ ...row, w: 30, help: "Configure flow agents", onPress: action(configure) }, [ui.icon("settings-gear", { size: 14, color: "icon-weak" })]),
+                    ui.row({ ...row, w: 30, help: "New flow", onPress: action(start) }, [ui.text("+", { size: 17, color: "text-chrome" })]),
                 ]),
                 !folded && !runs.length && ui.row({ ...row, onPress: action(start) }, [ui.text("Start a flow", { ...label, color: "text-weak" })]),
                 ...(!folded ? runs.slice(0, 4).map(run => ui.row({ ...row, key: run.id, onPress: action(() => detail(run)) }, [
