@@ -186,7 +186,25 @@ impl app_binding::Service for AppHost {
     }
 
     fn arg(&self, _ctx: &mut HostCtx<'_>, name: String) -> JsResult<Option<String>> {
-        Ok(crate::arg(&format!("--{name}")))
+        let value = crate::arg(&format!("--{name}"));
+        #[cfg(all(windows, disk_builtins))]
+        let value = value.or_else(|| match name.as_str() {
+            // Anchor the worker to the checkout that built the desktop, regardless of launch cwd.
+            "flows" => std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .ancestors()
+                .nth(2)?
+                .join("scripts/flows.mjs")
+                .to_str()
+                .map(str::to_owned),
+            "flows-cli" => std::env::current_exe()
+                .ok()?
+                .with_file_name("opencode-cli.exe")
+                .to_str()
+                .map(str::to_owned),
+            "flows-node" => Some(env!("OPENCODE_FLOWS_NODE").to_owned()),
+            _ => None,
+        });
+        Ok(value)
     }
 
     fn logs_dir(&self, _ctx: &mut HostCtx<'_>) -> JsResult<Option<String>> {
