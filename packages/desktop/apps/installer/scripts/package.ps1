@@ -1,7 +1,7 @@
 # Builds OpenCode (Rune)'s Windows artifacts into -Out:
 #
 #   OpenCode-Rune-<version>-windows-<arch>.tar.zst    the install folder (opencode-desktop.exe, opencode-desktop.dll,
-#                                                     i18n/ non-English locales, the toasts' icon, the licences), the updater's windows-<arch>-zst target
+#                                                     the toasts' icon, the licences), the updater's windows-<arch>-zst target
 #   OpenCode-Rune-<version>-windows-<arch>.zip        legacy DEFLATE zip of the same folder (windows-<arch> target)
 #   OpenCode-Rune-<version>-windows-<arch>-setup.exe  the setup, with the .tar.zst payload embedded
 #
@@ -114,9 +114,6 @@ if ($Payload) {
         Write-Warning 'Building an instrumented PGO training artifact: use for training only, never distribute or install.'
     }
 
-    # Externalize non-English locales into i18n/ beside opencode-desktop.exe
-    # (crates/opencode-i18n/build.rs, src/bundle.rs) so opencode-desktop.dll embeds English only
-    # (~8 MiB removed from .rdata). Local `cargo run` leaves this unset and keeps all locales embedded.
     $prevBundleAssets = $env:OPENCODE_RUNE_BUNDLE_ASSETS
     $env:OPENCODE_RUNE_BUNDLE_ASSETS = '1'
     try {
@@ -175,7 +172,7 @@ if ($Payload) {
         }
     }
 
-    # The install folder: the app, its external non-English locales, and its toasts' icon, which
+    # The install folder: the app, and its toasts' icon, which
     # the setup registers from there (`win_install::register`). The browser engine downloads in the background.
     $stage = Join-Path $Out 'stage'
     Remove-Item -Recurse -Force $stage -ErrorAction SilentlyContinue
@@ -186,35 +183,6 @@ if ($Payload) {
         Copy-Item (Join-Path $appBin 'opencode_desktop_app.dll') (Join-Path $stage 'opencode-desktop.dll')
     } else {
         Copy-Item (Join-Path $appBin 'opencode-desktop.exe') $exe
-    }
-    # Every language but English: opencode-i18n's build script wrote `<id>.txt` and `<id>.spans`
-    # beside the built binary (`crates/opencode-i18n/build.rs`).
-    $i18nSrc = Join-Path $appBin 'i18n'
-    if (-not (Test-Path -LiteralPath $i18nSrc -PathType Container)) {
-        throw "no language files in $i18nSrc"
-    }
-    $i18nDst = Join-Path $stage 'i18n'
-    Copy-Item -LiteralPath $i18nSrc -Destination $i18nDst -Recurse
-    $localeManifest = Get-Content -LiteralPath (Join-Path $root 'crates/opencode-i18n/locales/locales.json') -Raw | ConvertFrom-Json
-    $expectedIds = @($localeManifest.locales | ForEach-Object { $_.id } | Where-Object { $_ -ne 'en' })
-    if ($expectedIds.Count -eq 0) {
-        throw 'crates/opencode-i18n/locales/locales.json lists no non-English locales'
-    }
-    $expectedFiles = @($expectedIds | ForEach-Object { "$_.txt"; "$_.spans" } | Sort-Object -Unique)
-    $unexpectedDirs = @(Get-ChildItem -LiteralPath $i18nDst -Directory | ForEach-Object Name)
-    if ($unexpectedDirs.Count -gt 0) {
-        throw "unexpected subdirectories in ${i18nDst}: $($unexpectedDirs -join ', ')"
-    }
-    $actualItems = @(Get-ChildItem -LiteralPath $i18nDst -File)
-    $actualFiles = @($actualItems | ForEach-Object Name | Sort-Object)
-    $missing = @($expectedFiles | Where-Object { $_ -cnotin $actualFiles })
-    $extra = @($actualFiles | Where-Object { $_ -cnotin $expectedFiles })
-    if ($missing.Count -gt 0 -or $extra.Count -gt 0) {
-        throw "language files in $i18nSrc do not match locales.json (missing: [$($missing -join ', ')]; extra: [$($extra -join ', ')])"
-    }
-    $emptySpans = @($actualItems | Where-Object { $_.Extension -eq '.spans' -and $_.Length -eq 0 } | ForEach-Object Name)
-    if ($emptySpans.Count -gt 0) {
-        throw "zero-byte span tables in ${i18nDst}: $($emptySpans -join ', ')"
     }
     if (-not $cross) {
         # Redirect any raw profile emitted by the `--version` smoke check of an instrumented build

@@ -282,8 +282,8 @@ const readPluginBuf = (rel, full) => {
     nonEnLocales = Array.isArray(meta?.locales)
       ? meta.locales.map((l) => l?.id).filter((id) => typeof id === "string" && id !== "en")
       : [];
-    if (nonEnLocales.length === 0) {
-      errors.push(`${localesMetaRel}: expected non-empty \`locales\` array`);
+    if (meta.locales?.length !== 1 || meta.locales[0].id !== "en") {
+      errors.push(localesMetaRel + ": expected the English desktop catalog");
     }
   } catch (err) {
     errors.push(`${localesMetaRel}: invalid JSON (${err.message})`);
