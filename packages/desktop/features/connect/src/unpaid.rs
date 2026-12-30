@@ -90,7 +90,7 @@ fn featured_providers(host: &dyn ConnectHost) -> Vec<(String, String)> {
 }
 
 fn free_models(host: &dyn ConnectHost) -> Vec<Model> {
-    host.models().iter().filter(|m| m.free()).cloned().collect()
+    host.models().iter().filter(|m| m.free() && !opencode_kit::integration::is_console(m.provider())).cloned().collect()
 }
 
 fn targets(host: &dyn ConnectHost) -> Vec<Target> {
@@ -313,7 +313,7 @@ fn dialog_inner(s: &dyn ConnectHost, p: &Pal, win: [f32; 2], hooks: &DialogHooks
     let free_section = (!models.is_empty()).then(|| {
         let mut free_section = col().key("unpaid-free-models").w_full().pb(12.0).child(
             row().w_full().h(32.0).px(12.0).pb(8.0).center_y().child(
-                text(t!("dialog.model.unpaid.freeModels.title"))
+                text(t!("dialog.model.group.free"))
                     .font(BODY.features("\"tnum\""))
                     .color(p.muted),
             ),
