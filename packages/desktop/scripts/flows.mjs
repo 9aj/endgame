@@ -57,7 +57,8 @@ function github(directory) {
     check()
     const response = await fetch("https://api.github.com/repos/" + repo + path, {
       method: body ? "POST" : "GET", redirect: "error", signal: AbortSignal.timeout(30000),
-      headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+      // Blocking CLI calls can leave a pooled GitHub socket idle past its server timeout.
+      headers: { Connection: "close", Authorization: "Bearer " + token, "Content-Type": "application/json" },
       body: JSON.stringify(body),
     })
     if (!response.ok) throw Error("GitHub " + response.status + " on " + (path || repo))
@@ -100,6 +101,9 @@ function github(directory) {
 function agent(prompt, reviewer = false) {
   const cli = flow.cli
   const args = [...cli.args, "run", "--standalone", "--format", "json"]
+  const role = flow.agents?.[reviewer ? "Reviewer" : "Implementer"]
+  if (role?.agent) args.push("--agent", role.agent)
+  if (role?.model) args.push("--model", role.model)
   if (!reviewer && flow.author) args.push("--session", flow.author)
   const permission = { "*": "deny", read: "allow", glob: "allow", grep: "allow", edit: reviewer ? "deny" : "allow" }
   const output = run(tree, cli.program, args, {
@@ -114,7 +118,9 @@ function agent(prompt, reviewer = false) {
   if (reviewer && flow.reviewers.includes(id)) throw Error("Reviewer session reused")
   if (reviewer) flow.reviewers.push(id)
   else flow.author = id
-  const text = events.filter(e => e.type === "text").map(e => e.part.text).join("").trim()
+  // Keep streamed fragments of the final answer, excluding progress messages.
+  const parts = events.filter(e => e.type === "text").map(e => e.part)
+  const text = parts.filter(part => part.id === parts.at(-1).id).map(part => part.text).join("").trim()
   if (!text) throw Error("Agent returned no answer")
   return text
 }
