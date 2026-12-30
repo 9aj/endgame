@@ -41,7 +41,6 @@ pub(crate) static SETTINGS_SPLIT: Slot<SettingsSplit> = Slot::new_untracked_mut(
 pub(crate) enum SettingsOverlay {
     AboutNotices,
     WorktreeDelete,
-    GoUsage,
     ThemePicker,
     ProviderRemoval,
 }
@@ -49,7 +48,6 @@ pub(crate) enum SettingsOverlay {
 /// Server/SSE invalidations forwarded to Settings pages once the chunk has loaded.
 pub(crate) enum SettingsInvalidation<'a> {
     ServerReconnected(&'a ServerKey),
-    GoUsage(&'a ServerKey),
     SkillUpdated(Option<&'a str>),
     ConfigUpdated(Option<&'a str>),
     PluginUpdated(Option<&'a str>),
@@ -220,7 +218,7 @@ fn render_overlay_impl(s: &App, p: &Pal, cx: &mut Cx<App>, which: SettingsOverla
         SettingsOverlay::AboutNotices => pages::about::notices_dialog(s, p, cx),
         SettingsOverlay::WorktreeDelete => pages::worktrees::dialog(s, p, cx),
         SettingsOverlay::ProviderRemoval if s.settings_open() => pages::providers::confirmation(s, p, cx),
-        SettingsOverlay::ProviderRemoval | SettingsOverlay::GoUsage | SettingsOverlay::ThemePicker => Vec::new(),
+        SettingsOverlay::ProviderRemoval | SettingsOverlay::ThemePicker => Vec::new(),
     }
 }
 
@@ -244,7 +242,6 @@ fn dismiss_overlay_impl(s: &mut App, tx: &mut Tx, which: SettingsOverlay) {
                 pages::worktrees::dispatch(s, pages::worktrees::Event::ConfirmCancelled { attempt });
             }
         }
-        SettingsOverlay::GoUsage => { tx.instant(); pages::go_usage::close(s); }
         SettingsOverlay::ThemePicker => {
             tx.instant();
             pages::theme_picker::dispatch(s, pages::theme_picker::Event::Closed { restore_focus: true }, tx);
@@ -255,7 +252,6 @@ fn dismiss_overlay_impl(s: &mut App, tx: &mut Tx, which: SettingsOverlay) {
 
 fn key_overlay_impl(s: &mut App, ev: &KeyEvent, tx: &mut Tx, which: SettingsOverlay) -> bool {
     match which {
-        SettingsOverlay::GoUsage => pages::go_usage::key(s, ev, tx),
         SettingsOverlay::ThemePicker => pages::theme_picker::key(s, ev, tx),
         SettingsOverlay::AboutNotices | SettingsOverlay::WorktreeDelete | SettingsOverlay::ProviderRemoval => false,
     }
@@ -264,7 +260,6 @@ fn key_overlay_impl(s: &mut App, ev: &KeyEvent, tx: &mut Tx, which: SettingsOver
 fn on_invalidate_impl(s: &mut App, kind: SettingsInvalidation<'_>) {
     match kind {
         SettingsInvalidation::ServerReconnected(server) => pages::extensions::on_server_reconnected(s, server),
-        SettingsInvalidation::GoUsage(server) => pages::go_usage::invalidate(s, server),
         SettingsInvalidation::SkillUpdated(loc) => {
             pages::extensions::on_skill_updated(s);
             pages::project_extensions::on_updated(s, loc);

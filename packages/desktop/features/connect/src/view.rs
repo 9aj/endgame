@@ -25,9 +25,8 @@ const DESCRIPTION: TextStyle = TextStyle::new(13.0, 440.0).lh(20.0).tracking(-0.
 /// The integrations the list offers, in the TUI's groups: connected first (popular order, then
 /// alphabetical), then the remaining popular ones in their order, then the rest by name. MCP
 /// sign-ins live in the MCPs dialog (`providers/connect/dialog.tsx:288,316`, `opencode#66897`).
-/// Go is listed only with a saved Go key, before OpenCode (`providers/connect/dialog.tsx`, `#65466`).
 // `packages/app/src/providers/catalog/order.ts` (`opencode#66736`).
-const POPULAR: [&str; 10] = ["opencode-go", "opencode", "google-ai-plan", "openai", "anthropic", "claude-agent", "github-copilot", "google", "openrouter", "vercel"];
+const POPULAR: [&str; 8] = ["google-ai-plan", "openai", "anthropic", "claude-agent", "github-copilot", "google", "openrouter", "vercel"];
 
 /// Claude Agent is its own provider, but people look for a Claude plan under Anthropic, so the
 /// lists of providers to connect show it there (`providers/catalog/order.ts` `listedUnder`,
@@ -50,11 +49,9 @@ fn popular_rank(id: &str) -> usize {
     POPULAR.iter().position(|&p| p == id).unwrap_or(POPULAR.len())
 }
 
-/// Muted note beside an unconnected row: OpenCode Go's tagline (`#65466`) and, in Anthropic's
-/// group, what Claude Agent signs in with (`providerNote`, `opencode#70138`).
+/// Additional sign-in guidance for the provider row.
 fn provider_note(id: &str) -> Option<&'static str> {
     match id {
-        "opencode-go" => Some(opencode_i18n::t!("dialog.provider.opencodeGo.tagline")),
         "claude-agent" => Some(opencode_i18n::t!("dialog.provider.claudeAgent.note")),
         _ => None,
     }
@@ -89,8 +86,6 @@ pub fn groups(host: &dyn ConnectHost) -> Vec<(&'static str, Vec<Row>)> {
         .iter()
         .map(|i| &**i)
         .filter(|i| i.source.as_deref() != Some("mcp"))
-        // OpenCode Go connects through OpenCode: listed only for someone who saved a Go key (`#65466`).
-        .filter(|i| i.id != "opencode-go" || i.connections.iter().any(|c| c.credential))
         .collect();
     // A provider's row stands for the providers listed under it too, which come first once the
     // row is opened (`ProviderPicker` `members`, `opencode#70138`).

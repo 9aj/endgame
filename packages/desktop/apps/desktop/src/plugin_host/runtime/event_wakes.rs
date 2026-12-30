@@ -1,7 +1,6 @@
 //! Dormancy state machine, workspace-scoped badge tracking, and server-event wake routing for
 //! dormant bundled `goal` (asleep on sessions confirmed to have no `/goal`, bounded by count,
-//! bytes, and TTL) and `usage` (asleep while the Model Picker is closed), waking on matching SSE
-//! events so live `/goal` pills and `opencode#66845` low-credit / Go usage indicators stay current.
+//! bytes, and TTL). Matching server events wake it to refresh live goal indicators.
 
 #[cfg(feature = "perf-monitor")]
 use std::collections::BTreeMap;
@@ -657,18 +656,6 @@ fn event_payload(data: &serde_json::Value) -> &serde_json::Value {
     data
 }
 
-/// Whether dormant `usage` has retained Console model budgets or OpenCode Go usage that should
-/// refresh on `session.execution.succeeded` (startup `ensureLimitsForActiveModel()` handles
-/// Console-served models, and catch-up `session.execution.succeeded` handles Go-only models).
-fn usage_should_wake_on_execution(app: &App) -> bool {
-    let plugins = rune::Tracked::untracked(&app.plugins);
-    plugins
-        .model_badges
-        .get("usage")
-        .is_some_and(|(_, m)| m.values().any(|(_, _, left)| left.is_some()))
-        || plugins.go_usage.contains_key("usage")
-}
-
 /// Buffers server event `(server_id, ty, data)` in `dormant.catch_up[id]` for a deferred plugin
 /// still queued in `boot.later()` (bounded to `MAX_DEFERRED_EVENTS`), so a live event that wakes
 /// the plugin (such as `rpc.opencode.goal.changed`) is delivered once it starts.
@@ -716,28 +703,6 @@ pub(crate) fn on_server_event(app: &mut App, srv: &str, ty: &str, data: &serde_j
                 && sid.is_none_or(|s| app.active_session_id() == Some(s))
             {
                 super::dormant::want_now(app, "goal");
-            }
-        }
-        "session.execution.succeeded" => {
-            let sid = event_payload(data).get("sessionID").and_then(serde_json::Value::as_str);
-            if rune::Tracked::untracked(&app.plugins).dormant.asleep.contains_key("usage")
-                && usage_should_wake_on_execution(app)
-                && is_desired_server(app, srv)
-                && sid.is_some()
-                && sid == app.active_session_id()
-            {
-                super::dormant::want_now(app, "usage");
-            }
-        }
-        "credential.switched" | "credential.updated" | "integration.updated"
-            if is_desired_server(app, srv) =>
-        {
-            let plugins = rune::Tracked::untracked(&app.plugins);
-            let asleep_with_badges = plugins.dormant.asleep.contains_key("usage")
-                && (plugins.model_badges.contains_key("usage")
-                    || plugins.go_usage.contains_key("usage"));
-            if asleep_with_badges {
-                app.plugins.clear_model_badges("usage", None);
             }
         }
         _ => {}

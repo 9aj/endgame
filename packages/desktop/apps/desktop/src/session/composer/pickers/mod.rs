@@ -201,46 +201,6 @@ impl PickerHost for App {
     fn model_budget_left(&self, key: &str) -> Option<f64> {
         rune::Tracked::untracked(&self.plugins).model_budget_left(key)
     }
-    fn picker_workspace_header(&self) -> Option<WorkspaceHeaderInfo> {
-        let group = opencode_pickers::workspace::console_provider_group(&self.composer_ext.pickers)?;
-        let dir = match &*self.route {
-            Route::Session { id, .. } => self.session_untracked(id).map(|s| s.directory.as_str()).filter(|d| !d.is_empty()),
-            _ => Some(self.draft_dir()).filter(|d| !d.is_empty()),
-        };
-        let creds = self.integrations(dir)?.iter().find(|i| i.id == CONSOLE_INTEGRATION)?.accounts();
-        let active = creds.first()?;
-        let workspace = active.label.clone();
-        let accounts = if active.method == "oauth" {
-            creds
-                .iter()
-                .filter(|c| c.method == "oauth")
-                .map(|c| WorkspaceAccount { id: c.id.clone(), label: c.label.clone() })
-                .collect()
-        } else {
-            Vec::new()
-        };
-        Some(WorkspaceHeaderInfo {
-            workspace,
-            accounts,
-            has_go: group.has_go(),
-            go_usage: rune::Tracked::untracked(&self.plugins).go_usage(),
-        })
-    }
-    fn picker_activate_account(&mut self, account_id: &str, label: &str, _tx: &mut Tx) {
-        self.activate_provider_account(opencode_i18n::t!("provider.connect.opencode.name"), account_id, label);
-    }
-    fn picker_connect_opencode(&mut self, accounts: bool, tx: &mut Tx) {
-        self.close_picker(false);
-        if accounts {
-            self.open_connect_accounts(CONSOLE_INTEGRATION, false, tx);
-        } else {
-            self.open_connect(Some(CONSOLE_INTEGRATION), false, tx);
-        }
-    }
-    fn picker_view_usage(&mut self, tx: &mut Tx) {
-        self.close_picker(false);
-        crate::plugin_host::run_command(self, "usage.view", tx);
-    }
     fn picker_now_ms(&self) -> i64 {
         self.now_minute_ms()
     }

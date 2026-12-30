@@ -338,11 +338,6 @@ impl PluginHost {
         }
     }
 
-    /// Active OpenCode Go usage windows published for the model picker header (`Models:SetGoUsage`).
-    pub fn go_usage(&self) -> Option<opencode_pickers::GoUsage> {
-        self.go_usage.values().next().map(|(_, go)| *go)
-    }
-
     /// Replaces `plugin`'s OpenCode Go usage windows (`None` clears them).
     pub fn set_go_usage(&mut self, plugin: &str, vm: u64, go: Option<opencode_pickers::GoUsage>) {
         match go {

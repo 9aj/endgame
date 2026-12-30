@@ -32,7 +32,7 @@ pub(super) type MenuPickCb = Box<dyn FnOnce(&mut dyn Any, Option<&str>, &mut Tx)
 
 /// `Copy` vtable of `settings`-resident helpers and host coercions installed once `settings`
 /// loads, so `settings_providers` never retains direct edges to `models`, `servers::switcher`,
-/// `go_usage::trigger`, `Accounts::step`, or `<H as SettingsHost>` / `<H as PopupHost>` vtables.
+/// `Accounts::step`, or `<H as SettingsHost>` / `<H as PopupHost>` vtables.
 #[derive(Clone, Copy)]
 pub struct ProvidersCoreOps {
     as_settings_host: fn(&dyn Any) -> Option<&dyn SettingsHost>,
@@ -41,7 +41,6 @@ pub struct ProvidersCoreOps {
     open_for_provider: fn(&mut dyn SettingsHost, &str, &mut Tx),
     popular: fn() -> &'static [&'static str],
     servers_switcher: fn(&dyn Any, &Pal) -> Option<El>,
-    go_usage_trigger: fn(&dyn Any, &Pal) -> Option<El>,
     menu_open: fn(&dyn Any, &str) -> bool,
     wire_menu_button: fn(El, String, MenuOpenCb) -> El,
     popup_open: fn(&mut dyn Any, Menu, String, &mut Tx, MenuPickCb),
@@ -114,10 +113,6 @@ pub(super) fn servers_switcher(host: &dyn Any, p: &Pal) -> Option<El> {
     match CORE_OPS.get() { Some(core) => (core.servers_switcher)(host, p), None => None }
 }
 #[inline]
-pub(super) fn go_usage_trigger(host: &dyn Any, p: &Pal) -> Option<El> {
-    match CORE_OPS.get() { Some(core) => (core.go_usage_trigger)(host, p), None => None }
-}
-#[inline]
 pub(super) fn menu_open(host: &dyn Any, anchor: &str) -> bool {
     match CORE_OPS.get() { Some(core) => (core.menu_open)(host, anchor), None => false }
 }
@@ -185,7 +180,7 @@ mod core_cold {
     use super::{MenuOpenCb, MenuPickCb, ProvidersCoreOps};
     use crate::host::SettingsHost;
     use crate::pages::providers::{Accounts, Effect, Event};
-    use crate::pages::{go_usage, models, servers};
+    use crate::pages::{models, servers};
 
     fn as_settings_host_impl<H: SettingsHost + 'static>(host: &dyn Any) -> Option<&dyn SettingsHost> {
         host.downcast_ref::<H>().map(|s| s as &dyn SettingsHost)
@@ -196,9 +191,6 @@ mod core_cold {
     fn popular_impl() -> &'static [&'static str] { &models::POPULAR }
     fn servers_switcher_impl<H: SettingsHost + PopupHost + 'static>(host: &dyn Any, p: &Pal) -> Option<El> {
         match host.downcast_ref::<H>() { Some(s) => servers::switcher(s, p), None => None }
-    }
-    fn go_usage_trigger_impl<H: SettingsHost + 'static>(host: &dyn Any, p: &Pal) -> Option<El> {
-        match host.downcast_ref::<H>() { Some(s) => go_usage::trigger(s, p), None => None }
     }
     fn menu_open_impl<H: PopupHost + 'static>(host: &dyn Any, anchor: &str) -> bool {
         host.downcast_ref::<H>().is_some_and(|s| s.popup().open_at(anchor))
@@ -221,7 +213,6 @@ mod core_cold {
             open_for_provider: models::open_for_provider,
             popular: popular_impl,
             servers_switcher: servers_switcher_impl::<H>,
-            go_usage_trigger: go_usage_trigger_impl::<H>,
             menu_open: menu_open_impl::<H>,
             wire_menu_button: wire_menu_button_impl::<H>,
             popup_open: popup_open_impl::<H>,

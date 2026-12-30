@@ -246,6 +246,9 @@ fn mcp_row_parts_inner(
     let McpRowArgs { dir, sources, key_prefix, server, name_font, wrap_temporary } = args;
     let name = &server.name;
     let disabled = server.status == McpStatus::Disabled;
+    // Upstream servers can still report managed MCPs without a local Console integration.
+    let local = ConsoleSources::default();
+    let sources = if console_signed_in(s, Some(dir)) { sources } else { &local };
     let managed = sources.managed(name);
     let links = sources.links(name);
     let dot_status = if managed.is_some_and(|c| c.needs_connection) && server.status == McpStatus::Connected {
