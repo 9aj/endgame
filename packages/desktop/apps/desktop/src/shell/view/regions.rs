@@ -153,7 +153,7 @@ pub(super) fn draft_region(s: &App, p: &Pal, panel_sz: (f32, f32)) -> El {
 
 pub(crate) fn flows_region(s: &App, p: &Pal) -> El {
     let version = crate::plugin_host::ui::slots::slot_surfaces_version(s, opencode_plugin_spec::SlotName::HomeMain);
-    rune::region_with("flows-region", (p.theme, p.generation, version), || {
+    rune::region_with("flows-region", (p.theme, p.generation, version, s.flow_view()), || {
         col().key("flows-region").grow(1.0).w_full().min_h(0.0).children(crate::plugin_host::home_main_slots(s, p))
     })
 }
