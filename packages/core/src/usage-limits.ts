@@ -5,7 +5,6 @@ import { Money } from "@opencode/schema/money"
 import { Provider } from "@opencode/schema/provider"
 import { UsageLimits } from "@opencode/schema/usage-limits"
 import { makeLocationNode } from "@opencode/util/effect/app-node"
-import { httpClient } from "@opencode/util/effect/app-node-platform"
 import { Context, Clock, Duration, Effect, Layer, Result, Schema } from "effect"
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http"
 import { ConsoleAccess } from "./console-access.js"
@@ -94,8 +93,9 @@ export const layer = Layer.effect(
 
 export const node = makeLocationNode({
   service: Service,
-  layer,
-  deps: [Integration.node, ProviderRefresh.node, httpClient],
+  // The local server has no Console workspace, including when old credentials exist.
+  layer: Layer.succeed(Service, { get: () => Effect.succeed(undefined) }),
+  deps: [],
 })
 
 // One budget as `GET /api/policies/current-budgets` describes it.
