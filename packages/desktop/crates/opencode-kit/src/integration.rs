@@ -219,8 +219,13 @@ pub fn parse_integration(v: &Value) -> Integration {
     }
 }
 
+/// Exclude hosted accounts even when connected to an upstream server.
+pub fn is_console(id: &str) -> bool {
+    matches!(id, "opencode" | "opencode-go")
+}
+
 pub fn parse_integrations(v: &Value) -> Vec<Integration> {
-    list(v).iter().map(parse_integration).collect()
+    list(v).iter().map(parse_integration).filter(|i| !is_console(&i.id)).collect()
 }
 
 fn parse_method(v: &Value) -> Option<Method> {

@@ -8,7 +8,7 @@ pub const SIGN_IN_PAGE: &str = "the network sent it to a sign-in page";
 pub const WEB_PAGE: &str = "the network answered with a web page, not OpenCode";
 pub const NOT_OPENCODE: &str = "the answer didn't come from OpenCode";
 pub const SKILL_LOAD: &str = "couldn't load a skill";
-pub const SIGN_IN: &str = "sign in to OpenCode";
+pub const SIGN_IN: &str = "server authentication required";
 pub const PERMISSION_DENIED: &str = "permission denied";
 pub const SESSION_NOT_FOUND: &str = "session not found";
 pub const SERVER_TIMED_OUT: &str = "server timed out";
@@ -67,7 +67,7 @@ pub fn localize(why: &str) -> &str {
         WEB_PAGE => opencode_i18n::t!("rune.sendFailed.reason.webPage"),
         NOT_OPENCODE => opencode_i18n::t!("rune.sendFailed.reason.notOpenCode"),
         SKILL_LOAD => opencode_i18n::t!("rune.sendFailed.reason.skillLoad"),
-        SIGN_IN => opencode_i18n::t!("rune.sendFailed.reason.signIn"),
+        SIGN_IN => opencode_i18n::t!("server.status.authentication"),
         PERMISSION_DENIED => opencode_i18n::t!("rune.sendFailed.reason.permissionDenied"),
         SESSION_NOT_FOUND => opencode_i18n::t!("rune.sendFailed.reason.sessionNotFound"),
         SERVER_TIMED_OUT => opencode_i18n::t!("rune.sendFailed.reason.serverTimedOut"),

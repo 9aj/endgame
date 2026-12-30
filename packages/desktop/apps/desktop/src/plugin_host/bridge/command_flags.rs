@@ -27,7 +27,6 @@ enum NativeFlag {
     NotNarrow,
     NotMemoryLogActive,
     RoutedSessionInProject,
-    ComposerOrLive,
     TranscriptMediaEnabled,
 }
 
@@ -62,8 +61,6 @@ fn lookup(plugin_id: &str, key: &str, flag: &str) -> Option<NativeFlag> {
         ("debug", "debug.heap", "enabled") => Some(NativeFlag::AlwaysTrue),
         // `plugins/details/init.js`: `enabled: () => ofProject(Sessions.Routed())`.
         ("details", "details.toggle", "enabled") => Some(NativeFlag::RoutedSessionInProject),
-        // `plugins/usage/init.js`: `enabled: () => Composer.Active() || Server.IsLive()`.
-        ("usage", "usage.view", "enabled") => Some(NativeFlag::ComposerOrLive),
         // `plugins/goal/init.js`: `goal` stays awake whenever the routed session has a goal;
         // while dormant, the routed session has no goal so `goal.clear` is hidden and disabled.
         ("goal", "goal.clear", "hidden") => Some(NativeFlag::AlwaysTrue),
@@ -157,7 +154,6 @@ fn eval_native(app: &App, flag: NativeFlag) -> bool {
         NativeFlag::NotNarrow => !app.narrow(),
         NativeFlag::NotMemoryLogActive => !crate::plugin_host::services::diag::memory_log_active(),
         NativeFlag::RoutedSessionInProject => app.active_session_id().is_some_and(|sid| session_in_project(app, sid)),
-        NativeFlag::ComposerOrLive => app.has_composer() || app.live(),
         NativeFlag::TranscriptMediaEnabled => app.settings.transcript_media(),
     }
 }

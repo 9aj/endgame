@@ -106,11 +106,6 @@ pub enum SettingsRequest {
     },
     SetMcpApps { key: ServerKey, value: bool },
     SetRemoteGuiPlugins { key: ServerKey, value: bool },
-    LoadGoUsage {
-        key: ServerKey,
-        active_dir: Option<String>,
-        generation: u64,
-    },
     LoadAgentModels { key: ServerKey },
     SetAgentModel {
         key: ServerKey,
@@ -235,11 +230,6 @@ pub enum SettingsReply {
     },
     McpAppsSaved { key: ServerKey, value: bool, outcome: Result<(), FlagSaveError> },
     RemoteGuiPluginsSaved { key: ServerKey, value: bool, outcome: Result<(), FlagSaveError> },
-    GoUsageLoaded {
-        key: ServerKey,
-        generation: u64,
-        go: Option<opencode_ui::go_meter::GoUsage>,
-    },
     AgentModelsLoaded {
         key: ServerKey,
         snapshot: Option<AgentModelsSnapshot>,
@@ -456,15 +446,6 @@ pub async fn execute_request(srv: &Server, request: SettingsRequest) -> Settings
             // Config.update reloads the location and emits config.updated; skip location/reload so pending prompts stay intact.
             SettingsReply::RemoteGuiPluginsSaved { key, value, outcome: save_experimental_flag(srv, "remote_gui_plugins", value, false).await }
         }
-        SettingsRequest::LoadGoUsage { key, active_dir, generation } => {
-            let path = format!("/api/experimental/usage/limits{}", location_query(active_dir.as_deref()));
-            let go = srv
-                .get_json_with(&path, opencode_ui::go_meter::parse_go_usage_bytes)
-                .await
-                .ok()
-                .flatten();
-            SettingsReply::GoUsageLoaded { key, generation, go }
-        }
         SettingsRequest::LoadAgentModels { key } => {
             let snapshot = srv.get_json_with("/api/config", parse_global_agent_models_bytes).await.ok().flatten();
             SettingsReply::AgentModelsLoaded { key, snapshot }
@@ -635,8 +616,7 @@ pub fn apply_reply(host: &mut dyn SettingsHost, reply: SettingsReply, tx: &mut T
                 Err(e) => host.toast_failed_wire(t!("rune.settings.project.saveFailed").into(), &e),
             }
         }
-        SettingsReply::ProviderDisconnected { server, name, result } => {
-            let ok = result.is_ok();
+        SettingsReply::ProviderDisconnected { name, result, .. } => {
             match result {
                 Ok(()) => host.toast_succeed(
                     t!("provider.disconnect.toast.disconnected.title", provider = name),
@@ -644,20 +624,13 @@ pub fn apply_reply(host: &mut dyn SettingsHost, reply: SettingsReply, tx: &mut T
                 ),
                 Err(e) => host.toast_fail(t!("common.requestFailed").into(), e),
             }
-            if ok {
-                crate::pages::go_usage::invalidate(host, &server);
-            }
             host.sync_catalogs(None);
         }
-        SettingsReply::AccountWriteSettled { server, title, description, result } => {
-            let ok = result.is_ok();
+        SettingsReply::AccountWriteSettled { title, description, result, .. } => {
             match result {
                 Ok(()) if !title.is_empty() => host.toast_succeed(title, description),
                 Ok(()) => {}
                 Err(e) => host.toast_fail(t!("common.requestFailed").into(), e),
-            }
-            if ok {
-                crate::pages::go_usage::invalidate(host, &server);
             }
             host.sync_catalogs(None);
         }
@@ -701,10 +674,6 @@ pub fn apply_reply(host: &mut dyn SettingsHost, reply: SettingsReply, tx: &mut T
                 if ext.server == key { ext.remote_gui_flag = Some(on); }
             }
             host.on_remote_gui_plugins_changed(&key, applied, tx);
-        }
-        SettingsReply::GoUsageLoaded { key, generation, go } => {
-            tx.instant();
-            crate::pages::go_usage::apply_loaded(host, key, generation, go);
         }
         SettingsReply::AgentModelsLoaded { key, snapshot } => {
             if let Some(snapshot) = snapshot {
