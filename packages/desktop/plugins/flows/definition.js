@@ -5,6 +5,7 @@ const types = {
     implement: ["Implement", "code", "Implementer"],
     check: ["Run checks", "terminal"],
     review: ["Independent review", "review", "Reviewer"],
+    parallel: ["Parallel review", "branch-out"],
     publish: ["Publish PR", "github"],
 }
 
@@ -22,10 +23,12 @@ function from(run) {
 }
 
 function summary(plan) {
+    const describe = role => (role.agent || "Default agent") + " / " + (role.model || "Default model") + (role.instructions ? "\n" + role.instructions : "")
     const steps = plan.steps.map((step, i) => {
         const info = types[step.type]
-        const who = info[2] ? " · " + (step.agent || "Default agent") + " / " + (step.model || "Default model") : ""
-        return (i + 1) + ". " + info[0] + who + (step.run ? "\n" + step.run : "") + (step.instructions ? "\n" + step.instructions : "")
+        const who = step.reviewers ? "\n" + step.reviewers.map((r, j) => "  " + (r.name || "Reviewer " + (j + 1)) + " · " + describe(r)).join("\n")
+            : info[2] ? " · " + describe(step) : ""
+        return (i + 1) + ". " + info[0] + who + (step.run ? "\n" + step.run : "")
     })
     const remote = plan.steps.some(s => s.type === "publish")
     return steps.join("\n") + "\n\nUp to " + plan.rounds + " round(s). Commands run as your user on generated code. " +
@@ -69,7 +72,7 @@ function source(editor, error, open, save) {
             ui.button({ text: "Export", variant: "ghost", size: "small", onPress: save }),
         ]),
         ui.field({ key: "flow-yaml", editor, w: "full", h: 315, maxH: 315, multiline: true, mono: true, lineNumbers: true, invalid: !!error }),
-        ui.text(error || "Apply to update the preview. Steps run in order. Use plan, implement, check, review or publish.", {
+        ui.text(error || "Apply to update the preview. Steps run in order. Use plan, implement, check, review, parallel or publish.", {
             color: error ? "status-danger" : "text-base", size: 12, lineHeight: 16, wrap: true,
         }),
     ])
