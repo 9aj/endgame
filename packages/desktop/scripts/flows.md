@@ -17,7 +17,19 @@ Choose **Default agent** and **Default model** to follow the CLI settings.
 For a project-specific agent or model missing from the list, enter its ID.
 The choices apply to new flows on this desktop. Each run keeps its own copy.
 
-Choose **Flows → +**, confirm the local repository, describe the change and
+Open **Flows → +** to preview the six steps. Choose **Edit** on either agent
+step to configure its model, instructions or saved workflow for this run.
+**Save workflow** stores the role and its instructions. The implementer also
+saves the check command. Combine saved workflows with **Load saved workflow**.
+**Save template** stores both roles and the checks together. Loading a template
+keeps your current project and task. These presets are local to this desktop.
+
+Click a run for its current step, round and activity. Times are relative to the
+first worker event. Click any entry for details. **Use as draft** copies a run
+into the editor without starting work. The last step records the handoff to
+GitHub. Check the linked PR for later reviews and the merge status.
+
+In the editor, confirm the local repository, describe the change and
 enter a command that installs any needed dependencies and runs checks in a
 fresh worktree. Review the confirmation before starting. Use a trusted
 repository. The command runs on your machine as your account against
