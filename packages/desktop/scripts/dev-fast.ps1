@@ -5,7 +5,7 @@
 .DESCRIPTION
   Runs `opencode-desktop` with the `dev-fast` profile (`debug = 0` on workspace crates, 64 codegen
   units, `rune` at `-O2`; note Windows MSVC still writes a PDB for std/CRT), skips optional stories
-  and the office feature crate via `--no-default-features --features knobs`, externalizes
+   via `--no-default-features --features knobs`, externalizes
   non-English locales via `OPENCODE_RUNE_BUNDLE_I18N=1` (~8 MiB less `.rdata` per relink while
   keeping all locales available at runtime), and enables plugin hot reload (`--plugin-hot`).
 
@@ -18,15 +18,13 @@
   pwsh scripts/dev-fast.ps1
   pwsh scripts/dev-fast.ps1 -Sccache
   pwsh scripts/dev-fast.ps1 --server http://127.0.0.1:4096
-  pwsh scripts/dev-fast.ps1 -Office
 #>
 param(
-  [switch]$Office,
   [switch]$Sccache
 )
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Split-Path $PSScriptRoot -Parent)).Path.TrimEnd('\', '/')
-$features = if ($Office -or $env:OPENCODE_DEV_OFFICE -eq '1') { 'knobs,office' } else { 'knobs' }
+$features = 'knobs'
 # Keep build-time plugin embedding available when an env override requires it (matches dev.sh).
 $buildChannel = $env:OPENCODE_RUNE_BUILD_CHANNEL
 if ($env:OPENCODE_RUNE_EMBED_PLUGINS -eq '1' -or $env:OPENCODE_RUNE_PACKAGED -eq '1' -or (-not [string]::IsNullOrEmpty($buildChannel) -and $buildChannel -cne 'local')) {

@@ -33,7 +33,6 @@ features/settings/src/pages/about/notices.rs | Pointer | 1 | a notice's License 
 features/settings/src/pages/console_link.rs | Pointer | 1 | Console's name and "replaced" links (shared console_link_button): packages/app/src/settings/settings.css:2359 and :2390
 features/settings/src/pages/project.rs | Pointer | 1 | Retry after a failed save: packages/app/src/settings/workspaces/project.css:298
 features/settings/src/pages/providers/view.rs | Pointer | 2 | Console's provider toggle and items: packages/app/src/settings/settings.css:1138 and :1185
-features/office/src/sheet/mod.rs | Pointer | 1 | a link in a cell: packages/gui-plugins/src/microsoft-office/spreadsheet.tsx:870
 crates/session-view/src/images/mod.rs | Pointer | 1 | a failed tool-result image retry tile: packages/session-ui/src/components/message-part.css:821 pointer
 crates/session-view/src/media/tools.rs | Pointer | 1 | a failed tool-result image retry tile (gallery_for_tool): packages/session-ui/src/components/message-part.css:821 pointer
 
@@ -44,8 +43,6 @@ crates/session-view/src/images/viewer.rs | ZoomIn | 1 | image thumbnails opening
 crates/session-view/src/media/gallery.rs | ZoomIn | 1 | reply and turn media gallery image tiles: packages/session-ui/src/media/media-gallery.css:23 zoom-in
 features/inbox/src/queue/view/row.rs | Text | 1 | a queued message's words: packages/app/src/session/composer/queue-panel.tsx:229 cursor-text
 features/inbox/src/queue/view/row.rs | Progress | 1 | a queued message's words while it is being sent: packages/app/src/session/composer/queue-panel.tsx:228 cursor-progress
-features/office/src/sheet/mod.rs | Cell | 1 | the sheet's cells: packages/gui-plugins/src/microsoft-office/spreadsheet.tsx:870 cell
-features/office/src/sheet/mod.rs | Default | 2 | the sheet's headers, over its cell cursor: packages/gui-plugins/src/microsoft-office/spreadsheet.tsx:870 default outside the cells
 features/egg/src/view.rs | Hidden+Default | 1 | Brick Breaker hides the pointer while it plays: packages/app/src/new-session/brick-breaker.tsx:217
 features/terminal-surface/src/grid/mod.rs | Pointer+Text | 1 | the terminal: the I-beam over its text, the hand over a link it will follow (official's is the ghostty-web widget's own)
 features/terminal-surface/src/grid/mod.rs | Text | 1 | the terminal viewport padding around the retained screen region: matches the terminal's I-beam (official's is the ghostty-web widget's own)
@@ -60,7 +57,6 @@ apps/desktop/src/session/composer/location_missing/view.rs | NotAllowed | 1 | th
 crates/session-view/src/dock/question/shared.rs | NotAllowed | 1 | a progress segment while sending (a disabled button): packages/session-ui/src/components/question-prompt.css:140
 features/settings/src/pages/mod.rs | NotAllowed | 1 | a disabled ghost button: packages/ui/src/actions/button/button.css:256-297
 features/settings/src/pages/worktrees.rs | NotAllowed | 2 | More options and Delete while busy (IconButton disabled, packages/app/src/settings/workspaces/workspaces.tsx:476,550): packages/ui/src/actions/icon-button/icon-button.css:126
-features/office/src/pages.rs | NotAllowed | 1 | a disabled preview control (ghost-muted IconButton): packages/ui/src/actions/icon-button/icon-button.css:126
 apps/desktop/src/shell/view/home/projects.rs | NotAllowed | 1 | Add project while the server is down (IconButton disabled, packages/app/src/home/projects/view.tsx:250): icon-button.css:126
 apps/desktop/src/shell/view/home/servers.rs | NotAllowed | 1 | a server row's Add project while it is down (IconButton disabled, packages/app/src/home/projects/view.tsx:541): icon-button.css:126
 apps/desktop/src/plugin_host/ui/nodes.rs | NotAllowed | 1 | a plugin's disabled switch: packages/ui/src/forms/switch/switch.css:146
@@ -100,8 +96,6 @@ features/files/src/html.rs | selectable | 1 | a file's source text: packages/gui
 features/files/src/markdown.rs | selectable | 1 | a Markdown file's text: packages/session-ui/src/components/markdown.css:72
 features/files/src/markdown/index/fences.rs | selectable | 1 | a Markdown file's text: packages/session-ui/src/components/markdown.css:72
 features/files/src/table_view.rs | selectable | 1 | a table file's cells: packages/gui-plugins/src/file/artifact-view.css:171 user-select: text
-features/office/src/pages.rs | selectable | 1 | a slide's notes: packages/gui-plugins/src/microsoft-office/presentation.tsx:247 select-text
-apps/desktop/src/plugin_host/ui/office_nodes.rs | selectable | 1 | an Office file's failure reason: packages/ui/src/components/error-details.css:23 user-select: text
 apps/desktop/src/shell/view/move_recovery.rs | selectable | 1 | an error's text: packages/ui/src/components/error-details.css:23 user-select: text
 features/mcp/src/view.rs | selectable | 1 | a server's error text: packages/ui/src/components/error-details.css:23 user-select: text
 features/connect/src/steps/auth.rs | selectable | 2 | the code and the command's output a person copies: packages/app/src/servers/connect/screen.css:106 user-select: all
