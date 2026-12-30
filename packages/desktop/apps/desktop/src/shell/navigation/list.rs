@@ -282,7 +282,6 @@ pub fn view(s: &App, p: &Pal) -> El {
     // `s.home_shown()` retains the single tracked `s.route` read outside `rune::memo` so
     // `sidebar-list` stays subscribed to `Route::Session` selection changes.
     let auto_active = *rune::Tracked::untracked(&s.route) == Route::Automations && !s.settings_open();
-    let flows_active = *rune::Tracked::untracked(&s.route) == Route::Flows && !s.settings_open();
     let home_active = s.home_shown();
     let search_label = s.search_label();
     let actions_ver = (
@@ -290,7 +289,6 @@ pub fn view(s: &App, p: &Pal) -> El {
         opencode_i18n::locale().id(),
         home_active,
         auto_active,
-        flows_active,
         search_label,
     );
     let actions = rune::memo("nav-sessions-actions", actions_ver, || {
@@ -307,7 +305,6 @@ pub fn view(s: &App, p: &Pal) -> El {
             }))
             .child(search.on_press(App::open_session_search))
             .child(automations.on_press(|s: &mut App, tx: &mut Tx| crate::automations::toggle(s, tx)))
-            .children(crate::view::sidebar::flows_enabled().then(|| action_btn(p, "nav-flows", &ic::BRANCH, "Flows", flows_active).on_press(App::toggle_flows)))
     });
 
     let shelf_idx = settings.running_tray().then_some(list_view.shelf_idx).flatten();

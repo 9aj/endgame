@@ -14,7 +14,11 @@ module.exports = plugin.defineWindow((ctx) => {
     let stopped = false
     let loaded = false
     let directory = ""
-    const active = run => run.stage !== "Human review" && run.stage !== "Needs you" && run.stage !== "Complete"
+    const attention = run => run.stage === "Human review" || run.stage === "Needs you"
+    const active = run => !attention(run) && run.stage !== "Complete"
+    const counts = ctx.CreateSignal()
+    let running = 0
+    let waiting = 0
     const path = id => id + ".json"
 
     async function refresh() {
@@ -36,6 +40,13 @@ module.exports = plugin.defineWindow((ctx) => {
         }
         next.sort((a, b) => b.started - a.started)
         if (loaded && JSON.stringify(next) === JSON.stringify(runs)) return
+        const live = next.filter(active).length
+        const pending = next.filter(attention).length
+        if (!loaded || live !== running || pending !== waiting) {
+            running = live
+            waiting = pending
+            counts.Fire()
+        }
         loaded = true
         runs = next
         changed.Fire()
@@ -175,6 +186,25 @@ module.exports = plugin.defineWindow((ctx) => {
     ctx.Disposing.Connect(() => { stopped = true })
     if (worker) task.defer(poll)
     ctx.AddCommand({ id: "new", title: "New flow", hidden: () => !worker, run: action(studio.start) })
+    function badge(icon, value, label, tone) {
+        const color = value ? tone : "text-weak"
+        const help = label + ": " + value
+        return ui.row({ align: "center", gap: 4, help, label: help }, [
+            ui.icon(icon, { size: 13, color }),
+            ui.text(String(value), { size: 12, weight: "medium", color, noWrap: true }),
+        ])
+    }
+
+    ctx.AddSlot({
+        id: "counts", at: "sidebar.section",
+        render(view) {
+            if (!worker) return null
+            return view.Memo("counts", counts.Version(), () => loaded ? ui.row({ gap: 10, align: "center" }, [
+                badge("refresh", running, "Running", "status-info"),
+                badge("circle-exclamation", waiting, "Needs attention", "status-warning"),
+            ]) : ui.box({ w: 0, h: 0 }))
+        },
+    })
     const dashboard = require("./dashboard.js")
     ctx.AddSlot({
         id: "flows", at: "home.main",
@@ -182,7 +212,7 @@ module.exports = plugin.defineWindow((ctx) => {
             if (!worker) return null
             directory = props.directory || ""
             return view.Memo("flows", changed.Version(), () => dashboard({
-                runs, loaded, active, configure: action(configure), start: action(studio.start),
+                runs, loaded, active, attention, configure: action(configure), start: action(studio.start),
                 open: run => action(() => studio.detail(run)),
             }))
         },

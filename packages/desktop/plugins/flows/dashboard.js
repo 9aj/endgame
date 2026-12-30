@@ -48,10 +48,10 @@ function card(run, open) {
     ])
 }
 
-module.exports = function dashboard({ runs, loaded, active, configure, start, open }) {
+module.exports = function dashboard({ runs, loaded, active, attention, configure, start, open }) {
     const groups = [
         ["Running", runs.filter(active)],
-        ["Needs attention", runs.filter(run => run.stage === "Needs you" || run.stage === "Human review")],
+        ["Needs attention", runs.filter(attention)],
         ["Completed", runs.filter(run => run.stage === "Complete")],
     ]
     return ui.col({ ...full, grow: 1, minH: 0, pad: 24, gap: 20 }, [
