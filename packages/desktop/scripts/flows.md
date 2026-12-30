@@ -63,6 +63,37 @@ attempts to 1–3 (default 3). Earlier failures stop for human attention.
 The Node worker uses the bundled MIT-licensed js-yaml 5.6.2 ESM build from
 [npm](https://www.npmjs.com/package/js-yaml/v/5.6.2) in scripts/vendor/js-yaml.
 
+## Parallel reviews
+
+Choose **Edit → Run in parallel** on a review to keep its settings and
+add a second reviewer. Alternatively use **+ Step → Parallel review**.
+Click a reviewer card for its name, agent, model and instructions. Use
+the group’s **Edit → Add reviewer** for up to four reviewers. Removing
+the second-to-last reviewer turns the group back into a regular review.
+
+```yaml
+version: 1
+steps:
+  - type: implement
+  - type: check
+    run: git diff --cached --check
+  - type: parallel
+    reviewers:
+      - name: Behavior
+        instructions: Look for regressions and edge cases.
+      - name: Tests
+        instructions: Check coverage of changed behavior.
+  - type: publish
+```
+
+Each reviewer uses a separate read-only session on the same diff. All
+start together and may incur simultaneous model charges. The worker waits
+for everyone, then returns all blocking findings in configured order to
+the implementer in one pass. The next round repeats checks and reviews.
+After publication, each group posts one combined GitHub comment per round.
+A failed or malformed review stops the flow for inspection. Separate
+review steps still run sequentially.
+
 ## Running a flow
 
 Click a run for its current step, round and activity. Times are relative to the

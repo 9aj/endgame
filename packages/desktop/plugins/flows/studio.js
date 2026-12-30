@@ -13,9 +13,38 @@ const button = (text, onPress, variant = "neutral", other) => ui.button({ key: t
 const symbol = (name, color) => ui.icon(name, { size: 15, color })
 const spec = require("./definition.js")
 
+function branches(step, index, run, current, edit) {
+    const cards = step.reviewers.map((role, i) => {
+        const event = run?.history.slice().reverse().find(e => e.step === index && e.reviewer === i && e.round === run.round)
+        const state = event?.stage || (current ? run.stage === "Needs you" ? "Stopped" : "Running" : "")
+        const name = role.name || "Reviewer " + (i + 1)
+        const model = role.model || "Default model"
+        const agent = role.agent || "Default agent"
+        return ui.col({ ...grow, key: "reviewer-" + i, radius: 7, gap: 2, pad: 6, fill: "surface-2",
+            help: [name, agent, model, role.instructions, event?.detail].filter(Boolean).join("\n"),
+            ...(edit ? { role: "button", hover: "surface-hover", onPress: () => edit(index, i) } : {}),
+        }, [
+            ui.row({ ...line, gap: 3 }, [
+                symbol(state === "Clear" ? "check" : "review", state === "Clear" ? "status-success" : "status-info"),
+                copy(name, { ...grow, weight: "medium", truncate: true }),
+                edit && symbol("chevron-right", "icon-weak"),
+            ]),
+            small(agent, { ...full, truncate: true }),
+            small(model, { ...full, truncate: true }),
+            state && small(state, { color: state === "Running" ? "status-info" : state === "Clear" ? "status-success" : "status-warning" }),
+        ])
+    })
+    return ui.col({ ...full, gap: 5, pb: 10 }, [
+        ui.row({ ...line, gap: 5 }, cards.slice(0, 2)),
+        cards.length > 2 && ui.row({ ...line, gap: 5 }, cards.slice(2)),
+        ui.row({ ...line, gap: 5 }, [symbol("branch", "icon-weak"), small("Combine all findings")]),
+    ])
+}
+
 function roadmap(run, live, edit, add) {
     const plan = run.workflow || spec.from(run)
     const remote = plan.steps.some(s => s.type === "publish")
+    const compact = plan.steps.some(s => s.reviewers)
     const entries = [{ type: "prepare" }, ...plan.steps, { type: "finish" }]
     const blocked = run.stage === "Needs you"
     const round = run.round || 1 + (run.history || []).filter(item => item.stage === "Fixing").length
@@ -38,15 +67,16 @@ function roadmap(run, live, edit, add) {
             ui.col({ w: 26, align: "center" }, [
                 ui.row({ w: 26, h: 26, radius: 13, align: "center", pl: 5.5, fill: done ? "status-success-bg" : current ? blocked ? "status-warning-bg" : "status-info-bg" : "surface-3" },
                     [symbol(done ? "check" : icon, color)]),
-                i < entries.length - 1 && ui.box({ w: 1, h: 27, fill: done ? "status-success" : "border-strong" }),
+                i < entries.length - 1 && ui.box({ w: 1, h: step.reviewers ? 32 + Math.ceil(step.reviewers.length / 2) * (live ? 85 : 67) : compact ? i === 0 ? 7 : 17 : 27, fill: done ? "status-success" : "border-strong" }),
             ]),
             ui.col({ ...grow, gap: 3 }, [
                 ui.row(line, [
-                    copy(step.name ? title + " · " + step.name : title, { ...grow, weight: "medium", truncate: true, help: step.instructions || title }),
+                    copy(step.name ? title + " · " + step.name : step.reviewers ? title + " · " + step.reviewers.length : title, { ...grow, weight: "medium", truncate: true, help: step.instructions || title }),
                     current && small(blocked ? "Blocked" : done ? "Done" : !info && i ? "Handed off" : "Running", { color }),
                     info && edit && !live && button("Edit", () => edit(i - 1), "ghost", { size: "small" }),
                 ]),
-                small(note, { ...full, truncate: true, help: step.instructions ? note + "\n" + step.instructions : note }),
+                (!compact || !!info) && !step.reviewers && small(note, { ...full, truncate: true, help: step.instructions ? note + "\n" + step.instructions : note }),
+                step.reviewers && branches(step, i - 1, live ? run : null, current, edit),
             ]),
         ])
     })
@@ -202,13 +232,20 @@ module.exports = function studio(ctx, env) {
         env.changed.Fire()
     }
 
+    function pair(first) {
+        return { type: "parallel", reviewers: [
+            first || { name: "Behavior", instructions: "Check behavior, edge cases and regressions." },
+            { name: "Tests", instructions: "Identify missing tests for changed behavior." },
+        ] }
+    }
+
     async function add() {
         const plan = read().workflow
         if (plan.steps.length >= 12) return Toast.Info("Up to 12 steps")
         const choices = Object.keys(spec.types).filter(type => !["implement", "publish"].includes(type) || !plan.steps.some(s => s.type === type))
         const type = await Dialog.SelectAsync({ title: "Add step", placeholder: "Search steps", options: choices.map(value => ({ value, label: spec.types[value][0] })) })
         if (!type) return
-        const step = { type }
+        const step = type === "parallel" ? pair() : { type }
         if (type === "check") {
             const command = await Dialog.PromptAsync({ title: "Check command" })
             if (!command?.trim()) return
@@ -221,14 +258,18 @@ module.exports = function studio(ctx, env) {
         setPlan(plan, "")
     }
 
-    async function edit(index) {
+    async function edit(parent, child) {
         const plan = read().workflow
-        const steps = plan.steps
+        const nested = child != null
+        const steps = nested ? plan.steps[parent].reviewers : plan.steps
+        const index = nested ? child : parent
         const step = steps[index]
-        const info = spec.types[step.type]
+        const info = spec.types[nested ? "review" : step.type]
         const role = info[2]
         const build = step.type === "implement"
         const options = []
+        if (step.type === "review") options.push({ value: "pair", label: "Run in parallel", description: "Keep this reviewer and add a second one" })
+        if (step.reviewers?.length < 4) options.push({ value: "add", label: "Add reviewer" })
         if (role) options.push({ value: "edit", label: "Choose agent and model" },
             { value: "focus", label: "Instructions", description: step.instructions || "Optional guidance for this step" },
             { value: "save", label: "Save workflow" }, { value: "load", label: "Load saved workflow" })
@@ -236,10 +277,14 @@ module.exports = function studio(ctx, env) {
         options.push({ value: "name", label: "Rename" })
         if (index) options.push({ value: "up", label: "Move up" })
         if (index < steps.length - 1) options.push({ value: "down", label: "Move down" })
-        if (steps.length > 1) options.push({ value: "remove", label: "Remove step" })
+        if (steps.length > 1) options.push({ value: "remove", label: nested ? "Remove reviewer" : "Remove step" })
         const mode = await Dialog.SelectAsync({ title: step.name || info[0], body: role ? env.describe(step) : step.run, options, placeholder: "Step actions" })
         if (!mode) return
-        if (mode === "edit") {
+        if (mode === "pair") {
+            steps[index] = pair(spec.role(undefined, step))
+        } else if (mode === "add") {
+            step.reviewers.push({})
+        } else if (mode === "edit") {
             const choice = await env.choose(role, step, read().directory)
             if (!choice) return
             steps[index] = { ...step, ...choice }
@@ -254,6 +299,7 @@ module.exports = function studio(ctx, env) {
             steps.splice(index + (mode === "up" ? -1 : 1), 0, step)
         } else if (mode === "remove") {
             steps.splice(index, 1)
+            if (nested && steps.length === 1) plan.steps[parent] = spec.role("review", steps[0])
         } else {
             const key = mode === "focus" ? "instructions" : mode
             const value = await Dialog.PromptAsync({ title: info[0] + " · " + key, initial: step[key] || "" })
@@ -324,7 +370,7 @@ module.exports = function studio(ctx, env) {
                 divider(),
                 ui.row({ key: run ? "live" : editing ? "source" : "draft", ...full, pad: 20, gap: 24, align: "start" }, [
                     run ? activity(run, actionItem => task.spawn(() => Dialog.AlertAsync({ title: actionItem.stage, body: actionItem.detail || run.prompt }))) : editing ? spec.source(yaml, error, action(() => source("open")), action(() => source("save"))) : form(draft, editors, action(() => template(false)), action(browse)),
-                    roadmap(run || read(), !!run, editing ? null : index => action(() => edit(index))(), editing ? null : action(add)),
+                    roadmap(run || read(), !!run, editing ? null : (index, child) => action(() => edit(index, child))(), editing ? null : action(add)),
                 ]),
                 divider(),
                 ui.row({ key: run ? "live-actions" : "draft-actions", ...line, pad: 16 }, footer(run)),
